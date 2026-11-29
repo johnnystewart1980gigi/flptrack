@@ -595,6 +595,95 @@ render();
   refresh();
 })();
 
+/* RipReign Photo Upload and Save Fix */
+(() => {
+  let processing = 0;
+  const form = el('form');
+  const submit = el('submit');
+  const notice = make('p', 'muted');
+  notice.setAttribute('role', 'status');
+  submit.before(notice);
+
+  el('cost').value = el('cost').value || '0';
+  el('cost').required = false;
+  submit.type = 'submit';
+
+  const originalCompress = compress;
+
+  compress = async function(file) {
+    processing++;
+    submit.disabled = true;
+    notice.textContent = 'Processing photo...';
+
+    try {
+      const image = await originalCompress(file);
+      notice.textContent = 'Photo ready to save.';
+      return image;
+    } catch (error) {
+      notice.textContent = 'Photo failed: ' + error.message;
+      throw error;
+    } finally {
+      processing--;
+      submit.disabled = processing > 0 || busy;
+    }
+  };
+
+  const previousSave = form.onsubmit;
+
+  form.onsubmit = async function(e) {
+    e.preventDefault();
+
+    if (processing > 0) {
+      notice.textContent = 'Wait for photo processing.';
+      return;
+    }
+
+    if (!el('name').value.trim()) {
+      notice.textContent = 'Enter the card name.';
+      el('name').focus();
+      return;
+    }
+
+    if (el('cost').value === '') {
+      el('cost').value = '0';
+    }
+
+    notice.textContent = 'Saving card...';
+
+    try {
+      await previousSave.call(this, e);
+    } finally {
+      notice.textContent = '';
+    }
+  };
+
+  const scanInput = el('scan-file');
+
+  scanInput.addEventListener('change', async () => {
+    const file = scanInput.files[0];
+    if (!file || !uid) return;
+
+    const g = generation;
+    const v = formVersion;
+
+    try {
+      const image = await compress(file);
+      if (g === generation && v === formVersion) {
+        photos.front = image;
+        preview();
+      }
+    } catch (error) {
+      notice.textContent = error.message;
+    }
+  }, true);
+
+  const previousReset = reset;
+  reset = function() {
+    previousReset();
+    notice.textContent = '';
+  };
+})();
+
 </script></body></html>
 
 
