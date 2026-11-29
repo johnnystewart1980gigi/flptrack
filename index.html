@@ -297,6 +297,74 @@ render = function() {
 
 render();
 
+/* FlipTrack Smart Card Search */
+
+const smartDraw = draw;
+
+draw = function(list, arr, actions) {
+  smartDraw(list, arr, actions);
+
+  if (!actions) return;
+
+  const cards = list.querySelectorAll('article.item');
+
+  arr.forEach((i, index) => {
+    if (i.sold || !cards[index]) return;
+
+    const panel = cards[index].querySelector('.performance');
+    if (!panel) return;
+
+    const buttons = panel.querySelector('.actions');
+    if (!buttons) return;
+
+    const search = make('input');
+    search.type = 'search';
+    search.placeholder = 'Adjust card search';
+    search.value = i.name
+      .replace(/\btest\b/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    search.style.marginBottom = '10px';
+
+    const label = make('label', '', 'Smart Card Search');
+
+    const hint = make('p', 'muted',
+      'Refine player, year, set, card number or parallel.'
+    );
+
+    hint.style.fontSize = '12px';
+
+    panel.insertBefore(label, buttons);
+    panel.insertBefore(search, buttons);
+    panel.insertBefore(hint, buttons);
+
+    const openSearch = sold => {
+      const query = search.value.trim();
+
+      if (!query) {
+        alert('Enter card search details.');
+        return;
+      }
+
+      const url =
+        'https://www.ebay.com/sch/i.html?_nkw=' +
+        encodeURIComponent(query) +
+        (sold ? '&LH_Sold=1&LH_Complete=1' : '');
+
+      window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const controls = buttons.querySelectorAll('button');
+
+    controls[0].onclick = () => openSearch(true);
+    controls[1].onclick = () => openSearch(false);
+  });
+};
+
+render();
+
+
 </script></body></html>
 
 
