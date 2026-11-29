@@ -39,4 +39,144 @@ el('update-password').onclick=async()=>{if(!recovering)return;const password=el(
 el('cancel').onclick=reset;el('search').oninput=render;el('filter').onchange=render;el('sort').onchange=render;el('reload').onclick=()=>load();el('list-view').onclick=()=>el('items').classList.remove('grid');el('grid-view').onclick=()=>el('items').classList.add('grid');el('export').onclick=()=>{if(!uid||!ready)return;const url=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:'application/json'}));const a=make('a');a.href=url;a.download='fliptrack-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 function theme(light){document.body.classList.toggle('light',light);el('theme').textContent=light?'Switch to Dark Mode':'Switch to Light Mode';try{localStorage.setItem('fliptrack_theme',light?'light':'dark')}catch{}}el('theme').onclick=()=>theme(!document.body.classList.contains('light'));try{theme(localStorage.getItem('fliptrack_theme')==='light')}catch{theme(false)}
 db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode(true);return}if(event==='SIGNED_OUT'){recoveryMode(false);switchAccount(null);return}if(recovering)return;if(['INITIAL_SESSION','SIGNED_IN','USER_UPDATED'].includes(event))switchAccount(session)});
+
+const originalLoad = load;
+load = async function(g = generation) {
+  await originalLoad(g);
+  if (!uid || !ready || g !== generation) return;
+  const u = uid;
+  const version = loadVersion;
+  try {
+    const {data, error} = await db.from('inventory')
+      .select('id,estimated_value')
+      .eq('user_id', u)
+      .range(0,999);
+    if (error) throw error;
+    if (g !== generation || u !== uid || version !== loadVersion) return;
+    const values = new Map(data.map(r => [
+      String(r.id), r.estimated_value
+    ]));
+    for (const i of items) {
+      const value = values.get(String(i.cloudId));
+      i.estimatedValue = value == null ? null : cents(value);
+    }
+    render();
+  } catch(e) {
+    console.warn('Market value loading failed', e);
+  }
+};
+
+const originalDraw = draw;
+draw = function(list, arr, actions) {
+  originalDraw(list, arr, actions);
+  if (!actions) return;
+
+  const cards = list.querySelectorAll('article.item');
+
+  arr.forEach((i, index) => {
+    if (i.sold || !cards[index]) return;
+
+    const panel = make('div', 'performance');
+    panel.append(make('h3', '', 'Market Value'));
+
+    const value = i.estimatedValue;
+    const profit = value == null ? null :
+      value - i.cost - i.fees - i.shipping;
+
+    panel.append(make('p', '',
+      'Estimated value: ' +
+      (value == null ? 'Not set' : money(value))
+    ));
+
+    panel.append(make('p',
+      profit == null ? 'muted' :
+      profit >= 0 ? 'positive' : 'negative',
+      'Potential profit: ' +
+      (profit == null ? '—' : money(profit))
+    ));
+
+    panel.append(make('small', 'muted',
+      'Manual estimate using recorded fees and shipping.'
+    ));
+
+    const buttons = make('div', 'actions');
+    const query = encodeURIComponent(i.name);
+    const url = 'https://www.ebay.com/sch/i.html?_nkw=' + query;
+
+    const sold = make('button', '', 'Check Sold Listings');
+    sold.onclick = () => window.open(
+      url + '&LH_Sold=1&LH_Complete=1',
+      '_blank', 'noopener,noreferrer'
+    );
+
+    const active = make('button', 'secondary', 'Active Listings');
+    active.onclick = () => window.open(
+      url, '_blank', 'noopener,noreferrer'
+    );
+
+    const update = make('button', 'secondary', 'Update Value');
+
+    update.onclick = async () => {
+      if (!canWrite()) return;
+
+      const raw = prompt(
+        'Estimated market value ($). Leave blank to clear.',
+        value == null ? '' : dollars(value)
+      );
+
+      if (raw === null) return;
+
+      const amount = raw.trim() === '' ? null : Number(raw);
+
+      if (amount !== null &&
+          (!Number.isFinite(amount) || amount < 0 ||
+           amount > 9999999999.99)) {
+        alert('Enter a valid positive amount or zero.');
+        return;
+      }
+
+      const u = uid;
+      const g = generation;
+      busy = true;
+      update.disabled = true;
+
+      try {
+        const {error} = await db.from('inventory')
+          .update({
+            estimated_value: amount === null ? null : cents(amount)/100
+          })
+          .eq('id', i.cloudId)
+          .eq('user_id', u)
+          .select('id').single();
+
+        if (error) throw error;
+
+        if (g === generation && uid === u) {
+          i.estimatedValue = amount === null ? null : cents(amount);
+          render();
+        }
+      } catch(e) {
+        alert('Value update failed: ' + e.message);
+      } finally {
+        busy = false;
+        update.disabled = false;
+        if (g !== generation && uid) load();
+      }
+    };
+
+    buttons.append(sold, active, update);
+    panel.append(buttons);
+    cards[index].append(panel);
+  });
+};
+
+const saveOriginal = el('form').onsubmit;
+el('form').onsubmit = async function(e) {
+  const g = generation;
+  await saveOriginal.call(this,e);
+  if (g === generation && uid && ready && !busy) {
+    await load(g);
+  }
+};
 </script></body></html>
+
