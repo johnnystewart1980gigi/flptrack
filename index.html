@@ -393,7 +393,8 @@ draw = function(list, arr, actions) {
 
 render();
 
-/* FlipTrack Free Smart Scan — additive upgrade */
+
+/* FlipTrack Free Smart Scan — improved recognition v2 */
 (() => {
   const button = (label, fn) => { const b = make('button','secondary',label); b.type='button'; b.onclick=fn; return b; };
   const panel=make('div','performance');
@@ -413,7 +414,7 @@ render();
   const dialog=make('dialog');
   const heading=make('h3','','Review Smart Scan');
   const progress=make('p','muted'); progress.setAttribute('role','status');
-  const raw=make('textarea'); raw.readOnly=true; raw.rows=5; raw.style.cssText='width:100%;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px'; raw.setAttribute('aria-label','Recognized card text');
+  const raw=make('textarea'); raw.readOnly=true; raw.rows=3; raw.style.cssText='width:100%;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px;font:inherit'; raw.setAttribute('aria-label','Recognized card text');
   const query=make('input'); query.maxLength=120; query.setAttribute('aria-label','Reviewed card name or search');
   const apply=button('Use reviewed name',()=>{});
   const search=(sold)=>{if(query.value.trim())window.open('https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(query.value.trim())+(sold?'&LH_Sold=1&LH_Complete=1':''),'_blank','noopener,noreferrer');};
@@ -421,6 +422,40 @@ render();
   dialog.append(heading,progress,raw,make('p','','Review and refine the card name or search:'),query,apply,sold,active,button('Close',()=>dialog.close())); document.body.append(dialog);
   let token=0;
   dialog.addEventListener('close',()=>{token++;raw.value='';query.value='';apply.onclick=null;});
+  async function prepare(source, crop, enhanced){
+    const url=typeof source==='string'?source:URL.createObjectURL(source);
+    try {
+      const img=new Image(); img.src=url; await img.decode();
+      const margin=crop?0.07:0;
+      const sx=Math.floor(img.width*margin),sy=Math.floor(img.height*margin);
+      const w=img.width-2*sx,h=img.height-2*sy;
+      const scale=Math.min(2.5,1800/Math.max(w,h));
+      const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      ctx.imageSmoothingQuality='high';ctx.drawImage(img,sx,sy,w,h,0,0,c.width,c.height);
+      if(enhanced){
+        const im=ctx.getImageData(0,0,c.width,c.height),d=im.data;
+        const gray=new Uint8ClampedArray(c.width*c.height);
+        for(let j=0;j<gray.length;j++)gray[j]=.299*d[j*4]+.587*d[j*4+1]+.114*d[j*4+2];
+        for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+          const j=y*c.width+x;let z=gray[j];
+          if(x>0&&y>0&&x<c.width-1&&y<c.height-1)z=1.8*z-.2*(gray[j-1]+gray[j+1]+gray[j-c.width]+gray[j+c.width]);
+          z=Math.max(0,Math.min(255,(z-128)*1.35+128));d[j*4]=d[j*4+1]=d[j*4+2]=z;
+        }
+        ctx.putImageData(im,0,0);
+      }
+      return c;
+    } finally {if(typeof source!=='string')URL.revokeObjectURL(url);}
+  }
+  function useful(data){
+    const found=[];
+    for(const block of data.blocks||[])for(const para of block.paragraphs||[])for(const line of para.lines||[]){
+      const words=(line.words||[]).filter(w=>w.confidence>=75&&/[A-Za-z0-9]/.test(w.text));
+      const text=words.map(w=>w.text).join(' ').trim();
+      if(text.length>=4&&(/[A-Za-z]{3}/.test(text)||/^(19|20)\d{2}$/.test(text)||/^#?\d+\/\d+$/.test(text)))found.push(text);
+    }
+    return found;
+  }
   async function scan(sources,item,file){
     if(!uid||recovering||running)return;
     if(!sources.length){alert('Add a card photo first.');return;}
@@ -432,13 +467,22 @@ render();
       const lib=await engine(); if(!valid())return;
       worker=await lib.createWorker('eng',1,{logger:m=>{if(valid())progress.textContent=m.status+' '+Math.round((m.progress||0)*100)+'%';}});
       const results=[];
-      for(const source of sources){if(!valid())return;const result=await worker.recognize(source);results.push(result.data.text||'');}
+      for(const source of sources){
+        if(!valid())return;
+        for(const [crop,enhanced,psm] of [[false,false,'11'],[true,true,'11']]){
+          if(!valid())return;
+          await worker.setParameters({tessedit_pageseg_mode:psm});
+          const canvas=await prepare(source,crop,enhanced);
+          const result=await worker.recognize(canvas,{}, {text:true,blocks:true});
+          results.push(...useful(result.data));
+        }
+      }
       if(!valid())return;
-      raw.value=results.join('\n');
-      const lines=raw.value.split(/\n/).map(x=>x.trim()).filter(x=>x.length>2);
+      const lines=[...new Map(results.map(x=>[x.toLowerCase(),x])).values()];
+      raw.value=lines.join('\n');
       const suggestion=lines.slice(0,4).join(' ').slice(0,120);
       if(!query.value.trim())query.value=suggestion;
-      progress.textContent=lines.length?'Text extracted. Edit the suggested search; exact card identity is not verified.':'No readable text. Try a clearer photo or enter the card name.';
+      progress.textContent=lines.length?'Possible card text found. Review the clues and edit your search. Identity is not verified.':'No reliable text found. Try a close, glare-free photo or enter the card name.';
       apply.disabled=sold.disabled=active.disabled=false;
       apply.onclick=async()=>{
         if(!valid()||!query.value.trim())return;
@@ -461,6 +505,7 @@ render();
   show=function(p){if(dialog.open)dialog.close();status.textContent='';previousShow(p);};
   render();
 })();
+
 
 </script></body></html>
 
