@@ -506,6 +506,51 @@ render();
   render();
 })();
 
+/* FlipTrack Scan-to-Market Value — additive upgrade */
+(() => {
+  const dialog = [...document.querySelectorAll('dialog')].find(d => d.querySelector('h3')?.textContent === 'Review Smart Scan');
+  if (!dialog || dialog.querySelector('#scan-market-tools')) return;
+  const query = dialog.querySelector('input');
+  const apply = [...dialog.querySelectorAll('button')].find(b => b.textContent === 'Use reviewed name');
+  if (!query || !apply) return;
+  const panel = make('div','performance'); panel.id='scan-market-tools';
+  const amount = make('input'); amount.type='number'; amount.min='0'; amount.max='9999999999.99'; amount.step='0.01'; amount.placeholder='Enter estimate in dollars';
+  const label=make('label','','Estimated market value ($)'); label.append(amount);
+  const result=make('p','muted'); result.setAttribute('role','status');
+  const note=make('p','muted','Research comparable sales first. Estimates are manual, not verified prices.');
+  const save=make('button','secondary','Save estimate to existing card'); save.type='button';
+  panel.append(make('h3','','Market Value Research'),label,result,note,save);
+  dialog.append(panel);
+  let target=null, account=null, gen=null, version=null, saving=false;
+  function current(){return uid && uid===account && generation===gen && !recovering && dialog.open;}
+  function value(){const n=Number(amount.value);return amount.value.trim()!==''&&Number.isFinite(n)&&n>=0&&n<=9999999999.99&&amount.validity.valid?cents(n):null;}
+  function refresh(){
+    const n=value(); const i=target==null?null:items.find(x=>String(x.cloudId)===String(target));
+    const cost=i?i.cost+i.fees+i.shipping:cents(el('cost').value)+cents(el('fees').value)+cents(el('shipping').value);
+    result.textContent=n===null?'Enter an estimate after checking comparable sales.':(i?.sold?'Hypothetical profit at estimate: ':'Potential profit: ')+money(n-cost);
+    save.disabled=saving||!current()||target==null||n===null||!ready||busy||apply.disabled;
+  }
+  function begin(i){target=i?.cloudId??null;account=uid;gen=generation;version=formVersion;amount.value=i?.estimatedValue==null?'':dollars(i.estimatedValue);note.textContent=i?'Research comparable sales, then save the estimate separately from the card name.':'For a new card, use the estimate as a preview. Save the card first, then use Update Value in Inventory to store it.';refresh();}
+  amount.oninput=refresh;
+  const observer=new MutationObserver(refresh); observer.observe(apply,{attributes:true,attributeFilter:['disabled']}); observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+  const oldDraw=draw;
+  draw=function(list,arr,actions){oldDraw(list,arr,actions);if(!actions)return;const cards=list.querySelectorAll('article.item');arr.forEach((i,k)=>{const b=[...(cards[k]?.querySelectorAll('button')||[])].find(x=>x.textContent==='Free Smart Scan');if(b)b.addEventListener('click',()=>{if(!dialog.open)begin(i);},true);});};
+  const freePanel=[...el('add').querySelectorAll('.performance')].find(p=>p.querySelector('h3')?.textContent==='Free Smart Scan');
+  if(freePanel){freePanel.addEventListener('click',e=>{if(e.target.closest('button')&&!dialog.open)begin(editing==null?null:items.find(x=>String(x.cloudId)===String(editing)));},true);}
+  save.onclick=async()=>{
+    if(!current()||target==null||!canWrite()||saving||apply.disabled)return;
+    const n=value();if(n===null)return;
+    const id=target,u=uid,g=generation;
+    if(!items.some(x=>String(x.cloudId)===String(id)))return;
+    saving=true;busy=true;refresh();
+    try{const {error}=await db.from('inventory').update({estimated_value:n/100}).eq('id',id).eq('user_id',u).select('id').single();if(error)throw error;
+      if(uid===u&&generation===g){const i=items.find(x=>String(x.cloudId)===String(id));if(i)i.estimatedValue=n;render();if(current())note.textContent='Market estimate saved. Card name and photos are unchanged.';}
+    }catch(e){if(current())note.textContent='Estimate save failed: '+e.message;}
+    finally{saving=false;busy=false;refresh();if(uid&&generation!==g)load();}
+  };
+  dialog.addEventListener('close',()=>{target=null;account=null;amount.value='';refresh();});
+  render();
+})();
 
 </script></body></html>
 
