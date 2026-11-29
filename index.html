@@ -664,6 +664,481 @@ nav svg{
   render();
 })();
 </script>
+
+<style>
+.ft-filters{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  margin:12px 0;
+}
+.ft-filters select{
+  width:100%;
+  min-width:0;
+  background:#172338;
+  color:#e2e8f0;
+  border:1px solid #344258;
+  padding:12px 8px;
+  border-radius:10px;
+  font-size:13px;
+}
+.ft-photo img{
+  cursor:zoom-in;
+}
+.ft-ratios{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:12px;
+}
+.ft-ratios span{
+  background:#0b1424;
+  padding:8px 10px;
+  border-radius:8px;
+  font-size:12px;
+}
+.ft-performance{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:16px;
+  margin-top:18px;
+}
+.ft-performance h3{
+  color:var(--gold);
+  margin:0 0 16px;
+}
+.ft-chart-row{
+  margin:14px 0;
+}
+.ft-chart-label{
+  display:flex;
+  justify-content:space-between;
+  font-size:13px;
+  gap:8px;
+  margin-bottom:6px;
+}
+.ft-chart-track{
+  height:12px;
+  background:#64748b33;
+  border-radius:10px;
+  overflow:hidden;
+}
+.ft-chart-bar{
+  height:100%;
+  border-radius:10px;
+}
+.ft-photo-modal{
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  background:#000e;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.ft-photo-modal img{
+  width:100%;
+  height:auto;
+  max-height:80vh;
+  object-fit:contain;
+}
+.ft-photo-modal button{
+  position:absolute;
+  top:16px;
+  right:16px;
+}
+#photo-fields>div{
+  min-width:0;
+  background:var(--panel);
+  border:1px solid var(--border);
+  padding:10px;
+  border-radius:14px;
+}
+#photo-fields button{
+  width:100%;
+  margin:5px 0;
+  padding:10px 4px;
+  font-size:12px;
+}
+#photo-fields button:last-child{
+  background:#392331;
+  color:#fca5a5;
+}
+#submit{
+  width:100%;
+  margin-top:16px;
+}
+#cancel{
+  width:100%;
+}
+body.ft-light{
+  color-scheme:light;
+  color:#172033;
+  --panel:#ffffff;
+  --border:#cbd5e1;
+  --muted:#526176;
+  --gold:#805615;
+  background-color:#e8edf4;
+}
+body.ft-light header,
+body.ft-light section{
+  background:#f8fafcf5;
+}
+body.ft-light .stat{
+  background:#edf2f8;
+}
+body.ft-light .stat strong{
+  color:#172033;
+}
+body.ft-light input,
+body.ft-light .ft-filters select,
+body.ft-light .ft-ratios span,
+body.ft-light .ft-photo{
+  background:#edf2f8;
+  color:#172033;
+}
+body.ft-light nav{
+  background:#f8fafc;
+}
+body.ft-light nav button{
+  color:#526176;
+}
+body.ft-light nav button.active{
+  background:#e4d5b6;
+  color:#805615;
+}
+body.ft-light .positive{
+  color:#11763e!important;
+}
+body.ft-light .negative{
+  color:#b42318!important;
+}
+body.ft-light #status,
+body.ft-light #sync-status,
+body.ft-light #scan-status{
+  color:#235b9b;
+}
+</style>
+
+<script>
+(() => {
+  const make=(tag,cls,text)=>{
+    const n=document.createElement(tag);
+    if(cls)n.className=cls;
+    if(text!==undefined)n.textContent=text;
+    return n;
+  };
+
+  // PHOTO ENLARGEMENT
+
+  const modal=make('div','ft-photo-modal');
+  modal.hidden=true;
+  modal.setAttribute('role','dialog');
+  modal.setAttribute('aria-label','Card photo');
+  modal.setAttribute('aria-modal','true');
+
+  const largePhoto=make('img');
+  const closePhoto=make('button','','Close');
+  let previousFocus=null;
+
+  function closeModal(){
+    modal.hidden=true;
+    largePhoto.removeAttribute('src');
+    if(previousFocus)previousFocus.focus();
+  }
+
+  closePhoto.onclick=closeModal;
+  modal.append(largePhoto,closePhoto);
+  document.body.append(modal);
+
+  modal.onclick=e=>{
+    if(e.target===modal)closeModal();
+  };
+
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!modal.hidden){
+      closeModal();
+    }
+  });
+
+  document.addEventListener('click',e=>{
+    if(e.target.matches('.ft-photo img')){
+      previousFocus=e.target;
+      largePhoto.src=e.target.src;
+      largePhoto.alt=e.target.alt;
+      modal.hidden=false;
+      closePhoto.focus();
+    }
+  });
+
+  // INVENTORY FILTERS
+
+  const filters=make('div','ft-filters');
+  const statusFilter=make('select');
+  const sortFilter=make('select');
+
+  statusFilter.setAttribute(
+    'aria-label','Filter inventory'
+  );
+  sortFilter.setAttribute(
+    'aria-label','Sort inventory'
+  );
+
+  function option(select,value,label){
+    const o=make('option','',label);
+    o.value=value;
+    select.append(o);
+  }
+
+  option(statusFilter,'all','All Cards');
+  option(statusFilter,'stock','In Stock');
+  option(statusFilter,'sold','Sold');
+
+  option(sortFilter,'default','Default Order');
+  option(sortFilter,'profit','Highest Profit');
+  option(sortFilter,'cost-high','Highest Cost');
+  option(sortFilter,'cost-low','Lowest Cost');
+  option(sortFilter,'name','Name A–Z');
+
+  filters.append(statusFilter,sortFilter);
+  el('search').after(filters);
+
+  statusFilter.onchange=()=>render();
+  sortFilter.onchange=()=>render();
+
+  // PROFIT MARGIN AND ROI
+
+  const percent=(n,d)=>{
+    return d>0?(n/d*100).toFixed(1)+'%':'—';
+  };
+
+  const previousDraw=draw;
+
+  draw=function(list,arr,actions){
+    let visible=[...arr];
+
+    if(list===el('items')){
+      if(statusFilter.value==='stock'){
+        visible=visible.filter(i=>!i.sold);
+      }
+      if(statusFilter.value==='sold'){
+        visible=visible.filter(i=>i.sold);
+      }
+
+      switch(sortFilter.value){
+        case 'profit':
+          visible.sort((a,b)=>
+            Number(b.sold)-Number(a.sold)||
+            net(b)-net(a)
+          );
+          break;
+        case 'cost-high':
+          visible.sort((a,b)=>b.cost-a.cost);
+          break;
+        case 'cost-low':
+          visible.sort((a,b)=>a.cost-b.cost);
+          break;
+        case 'name':
+          visible.sort((a,b)=>
+            a.name.localeCompare(b.name)
+          );
+          break;
+      }
+
+      el('count').textContent=
+        visible.length+' matching card(s)';
+    }
+
+    previousDraw(list,visible,actions);
+
+    const cards=list.querySelectorAll('.item');
+
+    cards.forEach((card,index)=>{
+      const i=visible[index];
+      if(!i||!i.sold)return;
+
+      const ratios=make('div','ft-ratios');
+
+      const margin=make(
+        'span',
+        net(i)>=0?'positive':'negative',
+        'Margin: '+percent(net(i),i.sale)
+      );
+
+      const roi=make(
+        'span',
+        net(i)>=0?'positive':'negative',
+        'ROI: '+percent(net(i),i.cost)
+      );
+
+      ratios.append(margin,roi);
+
+      const values=card.querySelector('.ft-values');
+
+      if(values)values.after(ratios);
+      else card.append(ratios);
+    });
+  };
+
+  // FINANCIAL PERFORMANCE
+
+  const performance=make('div','ft-performance');
+  el('home').append(performance);
+
+  function updatePerformance(){
+    const sold=items.filter(i=>i.sold);
+
+    const revenue=sum(sold,i=>i.sale);
+    const cost=sum(sold,i=>i.cost);
+    const fees=sum(sold,i=>i.fees);
+    const shipping=sum(sold,i=>i.shipping);
+    const profit=sum(sold,net);
+
+    performance.replaceChildren();
+
+    performance.append(
+      make('h3','','Sales Performance')
+    );
+
+    const summary=make('div','ft-ratios');
+
+    summary.append(
+      make(
+        'span',
+        profit>=0?'positive':'negative',
+        'Margin: '+percent(profit,revenue)
+      ),
+      make(
+        'span','',
+        'ROI: '+percent(profit,cost)
+      )
+    );
+
+    performance.append(summary);
+
+    const maximum=Math.max(
+      revenue,cost,fees,shipping,
+      Math.abs(profit),1
+    );
+
+    const rows=[
+      ['Revenue',revenue,'#60a5fa'],
+      ['Purchase cost',cost,'#94a3b8'],
+      ['Selling fees',fees,'#e8bd72'],
+      ['Shipping',shipping,'#a78bfa'],
+      [
+        'Net profit',profit,
+        profit>=0?'#4ade80':'#f87171'
+      ]
+    ];
+
+    for(const [label,value,color] of rows){
+      const row=make('div','ft-chart-row');
+      const heading=make('div','ft-chart-label');
+
+      heading.append(
+        make('span','',label),
+        make('strong','',money(value))
+      );
+
+      const track=make('div','ft-chart-track');
+      const bar=make('div','ft-chart-bar');
+
+      bar.style.background=color;
+      bar.style.width=
+        Math.abs(value)/maximum*100+'%';
+
+      track.append(bar);
+      row.append(heading,track);
+      performance.append(row);
+    }
+  }
+
+  const previousRender=render;
+
+  render=function(){
+    previousRender();
+    updatePerformance();
+  };
+
+  // LIGHT AND DARK MODE
+
+  const appearance=make('div','ft-performance');
+
+  appearance.append(
+    make('h3','','Appearance')
+  );
+
+  const themeButton=make(
+    'button','secondary','Light Mode'
+  );
+
+  appearance.append(themeButton);
+  el('account').append(appearance);
+
+  function applyTheme(light){
+    document.body.classList.toggle(
+      'ft-light',light
+    );
+
+    themeButton.textContent=
+      light?'Switch to Dark Mode':
+      'Switch to Light Mode';
+
+    try{
+      localStorage.setItem(
+        'fliptrack_theme',
+        light?'light':'dark'
+      );
+    }catch(e){}
+  }
+
+  themeButton.onclick=()=>{
+    applyTheme(
+      !document.body.classList.contains('ft-light')
+    );
+  };
+
+  let light=false;
+
+  try{
+    light=localStorage.getItem(
+      'fliptrack_theme'
+    )==='light';
+  }catch(e){}
+
+  applyTheme(light);
+
+  // CLEANER PHOTO BUTTONS
+
+  for(const group of
+    el('photo-fields').children){
+
+    for(const button of
+      group.querySelectorAll('button')){
+
+      if(button.textContent.includes('Take Photo')){
+        button.textContent='Take Photo';
+      }
+
+      if(button.textContent.includes('Upload Photo')){
+        button.textContent='Upload Photo';
+        button.classList.add('secondary');
+      }
+
+      if(button.textContent.includes('Remove')){
+        button.textContent='Remove Photo';
+      }
+    }
+  }
+
+  render();
+})();
+</script>
 </body></html>
+
 
 
