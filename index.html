@@ -365,6 +365,34 @@ draw = function(list, arr, actions) {
 render();
 
 
+/* FlipTrack Market Value Disclaimer */
+
+const disclaimerDraw = draw;
+
+draw = function(list, arr, actions) {
+  disclaimerDraw(list, arr, actions);
+
+  if (!actions) return;
+
+  list.querySelectorAll('article.item').forEach(card => {
+    const panel = card.querySelector('.performance');
+    if (!panel || panel.querySelector('.market-disclaimer')) return;
+
+    const notice = document.createElement('p');
+    notice.className = 'muted market-disclaimer';
+    notice.style.fontSize = '12px';
+    notice.style.lineHeight = '1.5';
+    notice.style.marginTop = '14px';
+
+    notice.textContent =
+      'Market values are user-entered estimates and are not guaranteed. FlipTrack is independent and is not affiliated with or endorsed by eBay. External listings are subject to their respective website terms.';
+
+    panel.appendChild(notice);
+  });
+};
+
+render();
+
 </script></body></html>
 
 
