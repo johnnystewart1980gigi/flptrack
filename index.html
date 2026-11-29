@@ -393,6 +393,30 @@ draw = function(list, arr, actions) {
 
 render();
 
+
+/* RipReign Branding Update */
+
+document.title = 'RipReign';
+document.querySelector('header h1').textContent = 'RipReign';
+document.querySelector('.brand').textContent = 'RR';
+document.querySelector('#account h2').textContent = 'RipReign Account';
+
+const branding = document.createElement('div');
+branding.style.cssText = 'text-align:center;padding:8px 0 16px;color:var(--gold)';
+branding.innerHTML = '<h1>RipReign</h1><p>Collect. Track. Dominate.</p><small>By GiGi &amp; Pa Sports Cards</small>';
+document.querySelector('.banner').after(branding);
+
+const previousDraw = draw;
+draw = function(list, arr, actions) {
+  previousDraw(list, arr, actions);
+  list.querySelectorAll('.market-disclaimer').forEach(notice => {
+    notice.textContent = notice.textContent.replace('FlipTrack', 'RipReign');
+  });
+};
+
+render();
+
 </script></body></html>
+
 
 
