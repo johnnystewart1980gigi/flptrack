@@ -1,425 +1,1236 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlipTrack</title><style>
-*{box-sizing:border-box}:root{color-scheme:dark;--bg:#0b1220;--panel:#172338;--field:#101b2d;--text:#f1f5f9;--muted:#a0aec0;--border:#344258;--gold:#e8bd72;--good:#4ade80;--bad:#f87171}body.light{color-scheme:light;--bg:#e8edf4;--panel:#fff;--field:#edf2f8;--text:#172033;--muted:#526176;--border:#cbd5e1;--gold:#805615;--good:#11763e;--bad:#b42318}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui}main{max-width:720px;margin:auto;padding:10px 12px 100px}header,section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}header{display:flex;align-items:center;gap:12px}h1,h2,h3{color:var(--gold);margin:0 0 12px}h1{font-size:25px;margin:0}header p{margin:3px 0;font-size:12px;color:var(--muted)}.brand{font-weight:900;border:2px solid var(--gold);color:var(--gold);border-radius:10px;padding:8px}.banner{display:block;width:100%;height:auto;object-fit:contain;margin-bottom:10px}input,select{width:100%;min-width:0;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:11px;font:inherit}label{display:block;margin:10px 0 4px}button{cursor:pointer;border:0;border-radius:9px;background:#e8bd72;color:#172033;padding:10px 12px;font-weight:700;margin:4px 3px 4px 0}button.secondary{background:var(--field);color:var(--text);border:1px solid var(--border)}button:disabled{opacity:.5}.muted,small{color:var(--muted)}.stats,.photos,.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat,.item,.performance{border:1px solid var(--border);background:var(--field);border-radius:12px;padding:12px;margin-bottom:8px}.stat strong{display:block;font-size:21px;margin-top:5px;overflow-wrap:anywhere}.title,.actions,.ratios{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.title{justify-content:space-between}.title strong{overflow-wrap:anywhere}.status{font-size:11px;color:var(--gold);font-weight:800}.values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.values strong{display:block;overflow-wrap:anywhere}.positive{color:var(--good)}.negative{color:var(--bad)}.thumbs{display:flex;gap:8px;margin:8px 0}.thumb{background:var(--panel);color:var(--text);padding:4px;margin:0;width:86px}.thumb img{width:100%;height:82px;object-fit:contain;display:block}.thumb small{display:block}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.grid .values{grid-template-columns:1fr}.grid .thumb{width:46%}.actions button{flex:1;font-size:12px}.delete{background:var(--field);color:var(--bad);border:1px solid var(--border)}.ratios{font-size:12px;margin:8px 0}.track{height:9px;background:var(--border);border-radius:9px;overflow:hidden;margin:5px 0 12px}.bar{height:100%;background:var(--gold)}.chartlabel{display:flex;justify-content:space-between;font-size:13px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--panel);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}nav button{flex:1;background:transparent;color:var(--muted);margin:0;padding:8px 2px;font-size:11px}nav button.active{color:var(--gold);background:var(--field)}nav svg{display:block;width:22px;height:22px;margin:0 auto 4px}#photo-fields>div{min-width:0;padding:8px;border:1px solid var(--border);border-radius:10px}#photo-fields button{width:100%;font-size:12px}#photo-fields img{width:100%;height:110px;object-fit:contain}#submit,#cancel{width:100%}dialog{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;max-width:95vw}dialog::backdrop{background:#000d}dialog img{display:block;max-width:85vw;max-height:75vh;object-fit:contain}[hidden]{display:none!important}
-</style></head><body><main><header hidden><div class="brand">FT</div><div><h1>FlipTrack</h1><p>Know your numbers. Grow your resale business.</p></div></header><img class="banner" src="fliptrack-header(1).webp" alt="GiGi &amp; Pa artwork" onerror="this.hidden=true">
-<section id="account"><h2>FlipTrack Account</h2><div id="credentials"><input id="email" type="email" placeholder="Email" autocomplete="email"><input id="password" type="password" placeholder="Password" autocomplete="current-password"><button id="signup">Sign Up</button><button id="login">Log In</button><button id="forgot" class="secondary">Forgot Password?</button><button id="logout">Log Out</button></div><div id="recovery" hidden><h3>Reset Your Password</h3><label>New password<input id="new-password" type="password" autocomplete="new-password"></label><label>Confirm password<input id="confirm-password" type="password" autocomplete="new-password"></label><button id="update-password">Save New Password</button></div><p id="status" role="status">Connecting…</p><button id="theme" class="secondary">Switch theme</button></section>
-<section id="home" hidden><h2>Dashboard</h2><div id="stats" class="stats"></div><p id="sync-status" role="status"></p><div id="performance" class="performance"></div><p class="muted">Profit subtracts purchase costs, selling fees and shipping.</p></section>
-<section id="add" hidden><h2>AI Card Scanner</h2><button id="scan">Scan &amp; Identify Card</button><input id="scan-file" type="file" accept="image/*" hidden><p id="scan-status" role="status"></p><h2 id="form-title">Add an item</h2><form id="form"><label>Item name<input id="name" required maxlength="120"></label><label>Purchase cost ($)<input id="cost" type="number" min="0" step="0.01" required></label><label>Selling price ($) — blank if unsold<input id="sale" type="number" min="0" step="0.01"></label><label>Selling fees ($)<input id="fees" type="number" min="0" step="0.01"></label><label>Shipping ($)<input id="shipping" type="number" min="0" step="0.01"></label><div id="photo-fields" class="photos"></div><button id="submit">Save item</button><button type="button" id="cancel" class="secondary">Cancel edit</button></form></section>
-<section id="inventory" hidden><h2>Inventory</h2><button id="export">Export backup</button><button id="reload" class="secondary">Refresh cloud inventory</button><input id="search" type="search" placeholder="Search inventory"><div class="filters"><select id="filter" aria-label="Filter inventory"><option value="all">All Cards</option><option value="stock">In Stock</option><option value="sold">Sold</option></select><select id="sort" aria-label="Sort inventory"><option value="default">Default Order</option><option value="profit">Highest Profit</option><option value="cost-high">Highest Cost</option><option value="cost-low">Lowest Cost</option><option value="name">Name A–Z</option></select></div><button id="list-view" class="secondary">List View</button><button id="grid-view" class="secondary">Grid View</button><p id="count"></p><div id="items"></div><p class="muted">Photos, fees and shipping sync when you save an item.</p></section><section id="sales" hidden><h2>Sales History</h2><div id="sales-list"></div></section></main><nav hidden></nav><dialog id="photo-dialog"><button id="close-photo">Close</button><img id="large-photo" alt="Card photo"></dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RipReign</title>
+<style>
+*{box-sizing:border-box}
+:root{
+color-scheme:dark;
+--bg:#0b1220;
+--panel:#172338;
+--field:#101b2d;
+--text:#f1f5f9;
+--muted:#a0aec0;
+--border:#344258;
+--gold:#e8bd72;
+--good:#4ade80;
+--bad:#f87171
+}
+body.light{
+color-scheme:light;
+--bg:#e8edf4;
+--panel:#fff;
+--field:#edf2f8;
+--text:#172033;
+--muted:#526176;
+--border:#cbd5e1;
+--gold:#805615;
+--good:#11763e;
+--bad:#b42318
+}
+body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui}
+main{max-width:720px;margin:auto;padding:10px 12px 100px}
+header,section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+h1,h2,h3{color:var(--gold);margin:0 0 12px}
+.banner{display:block;width:100%;height:auto;object-fit:contain;margin-bottom:10px}
+input,select,textarea{width:100%;min-width:0;background:var(--field);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:11px;font:inherit}
+label{display:block;margin:10px 0 4px}
+button{cursor:pointer;border:0;border-radius:9px;background:#e8bd72;color:#172033;padding:10px 12px;font-weight:700;margin:4px 3px 4px 0}
+button.secondary{background:var(--field);color:var(--text);border:1px solid var(--border)}
+button:disabled{opacity:.5}
+.muted,small{color:var(--muted)}
+.stats,.photos,.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat,.item,.performance{border:1px solid var(--border);background:var(--field);border-radius:12px;padding:12px;margin-bottom:8px}
+.stat strong{display:block;font-size:21px;margin-top:5px;overflow-wrap:anywhere}
+.title,.actions,.ratios{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.title{justify-content:space-between}
+.title strong{overflow-wrap:anywhere}
+.status{font-size:11px;color:var(--gold);font-weight:800}
+.values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.values strong{display:block;overflow-wrap:anywhere}
+.positive{color:var(--good)}
+.negative{color:var(--bad)}
+.thumbs{display:flex;gap:8px;margin:8px 0}
+.thumb{background:var(--panel);color:var(--text);padding:4px;margin:0;width:86px}
+.thumb img{width:100%;height:82px;object-fit:contain;display:block}
+.thumb small{display:block}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grid .values{grid-template-columns:1fr}
+.grid .thumb{width:46%}
+.actions button{flex:1;font-size:12px}
+.delete{background:var(--field);color:var(--bad);border:1px solid var(--border)}
+.ratios{font-size:12px;margin:8px 0}
+.track{height:9px;background:var(--border);border-radius:9px;overflow:hidden;margin:5px 0 12px}
+.bar{height:100%;background:var(--gold)}
+.chartlabel{display:flex;justify-content:space-between;font-size:13px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--panel);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav button{flex:1;background:transparent;color:var(--muted);margin:0;padding:8px 2px;font-size:11px}
+nav button.active{color:var(--gold);background:var(--field)}
+nav svg{display:block;width:22px;height:22px;margin:0 auto 4px}
+#photo-fields>div{min-width:0;padding:8px;border:1px solid var(--border);border-radius:10px}
+#photo-fields button{width:100%;font-size:12px}
+#photo-fields img{width:100%;height:110px;object-fit:contain}
+#submit,#cancel{width:100%}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;max-width:95vw}
+dialog::backdrop{background:#000d}
+dialog img{display:block;max-width:85vw;max-height:75vh;object-fit:contain}
+.market-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.market-actions button{width:100%;min-height:48px;margin:0;font-size:12px}
+.market-actions button:last-child{grid-column:1/-1}
+.scanner{border:1px solid var(--gold);border-radius:12px;padding:14px;margin-bottom:18px;background:var(--field)}
+.scanner button{min-height:44px}
+.scan-preview{width:100%;max-height:240px;object-fit:contain;margin:10px 0}
+progress{width:100%;accent-color:var(--gold)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<img class="banner" src="ripreign-header.webp" alt="RipReign by GiGi &amp; Pa Sports Cards" onerror="this.hidden=true;document.getElementById('fallback-brand').hidden=false">
+<header id="fallback-brand" hidden>
+<h1>RipReign</h1>
+<p>Collect. Track. Dominate.</p>
+<small>By GiGi &amp; Pa Sports Cards</small>
+</header>
+
+<section id="account">
+<h2>RipReign Account</h2>
+<div id="credentials">
+<input id="email" type="email" placeholder="Email" autocomplete="email">
+<input id="password" type="password" placeholder="Password" autocomplete="current-password">
+<button id="signup">Sign Up</button>
+<button id="login">Log In</button>
+<button id="forgot" class="secondary">Forgot Password?</button>
+<button id="logout">Log Out</button>
+</div>
+<div id="recovery" hidden>
+<h3>Reset Your Password</h3>
+<label>New password
+<input id="new-password" type="password" autocomplete="new-password">
+</label>
+<label>Confirm password
+<input id="confirm-password" type="password" autocomplete="new-password">
+</label>
+<button id="update-password">Save New Password</button>
+</div>
+<p id="status" role="status">Connecting…</p>
+<button id="theme" class="secondary">Switch theme</button>
+</section>
+
+<section id="home" hidden>
+<h2>Dashboard</h2>
+<div id="stats" class="stats"></div>
+<p id="market-coverage" class="muted"></p>
+<p id="sync-status" role="status"></p>
+<div id="performance" class="performance"></div>
+<p class="muted">Profit subtracts purchase costs, selling fees and shipping.</p>
+</section>
+
+<section id="add" hidden>
+<div class="scanner">
+<h2>Smart Scan</h2>
+<p class="muted">Capture. Identify. Research.</p>
+<div class="actions">
+<button id="scan-camera">Take Photo</button>
+<button id="scan-upload" class="secondary">Upload Photo</button>
+</div>
+<input id="camera-file" type="file" accept="image/*" capture="environment" hidden>
+<input id="scan-file" type="file" accept="image/*" hidden>
+<img id="scan-preview" class="scan-preview" alt="Scanned card" hidden>
+<progress id="scan-progress" max="100" value="0" hidden></progress>
+<p id="scan-status" role="status">Free text recognition. No AI credits required.</p>
+<div id="scan-results" hidden>
+<label>Detected card text
+<textarea id="scan-text" rows="5"></textarea>
+</label>
+<label>Card name / search details
+<input id="scan-name" maxlength="120" placeholder="Player, year, set, card number">
+</label>
+<button id="apply-scan">Use Card Details</button>
+<div class="actions">
+<button id="scan-sold" class="secondary">Check Sold Listings</button>
+<button id="scan-active" class="secondary">Active Listings</button>
+</div>
+<small>Review all detected text. Exact card identification and values are not guaranteed.</small>
+</div>
+</div>
+
+<h2 id="form-title">Add an item</h2>
+<form id="form">
+<label>Item name
+<input id="name" required maxlength="120">
+</label>
+<label>Purchase cost ($)
+<input id="cost" type="number" min="0" step="0.01" required>
+</label>
+<label>Estimated market value ($)
+<input id="estimate" type="number" min="0" step="0.01">
+</label>
+<label>Selling price ($) — blank if unsold
+<input id="sale" type="number" min="0" step="0.01">
+</label>
+<label>Selling fees ($)
+<input id="fees" type="number" min="0" step="0.01">
+</label>
+<label>Shipping ($)
+<input id="shipping" type="number" min="0" step="0.01">
+</label>
+<p id="form-profit" class="muted"></p>
+<div id="photo-fields" class="photos"></div>
+<button id="submit">Save item</button>
+<button type="button" id="cancel" class="secondary">Cancel edit</button>
+</form>
+</section>
+
+<section id="inventory" hidden>
+<h2>Inventory</h2>
+<button id="export">Export backup</button>
+<button id="reload" class="secondary">Refresh cloud inventory</button>
+<p id="inventory-sync" role="status"></p>
+<input id="search" type="search" placeholder="Search inventory">
+<div class="filters">
+<select id="filter" aria-label="Filter inventory">
+<option value="all">All Cards</option>
+<option value="stock">In Stock</option>
+<option value="sold">Sold</option>
+</select>
+<select id="sort" aria-label="Sort inventory">
+<option value="default">Default Order</option>
+<option value="profit">Highest Profit</option>
+<option value="cost-high">Highest Cost</option>
+<option value="cost-low">Lowest Cost</option>
+<option value="name">Name A–Z</option>
+</select>
+</div>
+<button id="list-view" class="secondary">List View</button>
+<button id="grid-view" class="secondary">Grid View</button>
+<p id="count"></p>
+<div id="items"></div>
+<p class="muted">Photos, fees, shipping and estimated values sync when saved.</p>
+</section>
+
+<section id="sales" hidden>
+<h2>Sales History</h2>
+<div id="sales-list"></div>
+</section>
+</main>
+
+<nav hidden></nav>
+
+<dialog id="photo-dialog">
+<button id="close-photo">Close</button>
+<img id="large-photo" alt="Card photo">
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
 'use strict';
-const db=window.supabase.createClient('https://zstptoovvjdrrgoorrza.supabase.co','sb_publishable_j5K9BGow9USdQsEjIsKFbg_2REcqzUy');
-const el=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100),cents=n=>Math.round(Number(n||0)*100),dollars=n=>(Number(n||0)/100).toFixed(2),net=i=>i.sale-i.cost-i.fees-i.shipping,sum=(a,f)=>a.reduce((s,i)=>s+f(i),0),percent=(n,d)=>d>0?(n/d*100).toFixed(1)+'%':'—';
-const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
-let uid=null,items=[],editing=null,photos={front:null,back:null},generation=0,busy=false,ready=false,recovering=false,formVersion=0,page='account',loadVersion=0;
+
+const db=window.supabase.createClient(
+'https://zstptoovvjdrrgoorrza.supabase.co',
+'sb_publishable_j5K9BGow9USdQsEjIsKFbg_2REcqzUy'
+);
+
+const el=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
+const cents=n=>Math.round(Number(n||0)*100);
+const dollars=n=>(Number(n||0)/100).toFixed(2);
+const net=i=>i.sale-i.cost-i.fees-i.shipping;
+const sum=(a,f)=>a.reduce((s,i)=>s+f(i),0);
+const percent=(n,d)=>d>0?(n/d*100).toFixed(1)+'%':'—';
+
+const make=(tag,cls,text)=>{
+const n=document.createElement(tag);
+if(cls)n.className=cls;
+if(text!==undefined)n.textContent=text;
+return n;
+};
+
+let uid=null,items=[],editing=null;
+let photos={front:null,back:null};
+let generation=0,busy=false,ready=false;
+let recovering=false,formVersion=0;
+let page='account',loadVersion=0;
+let scanning=false,ocrPromise=null;
+
 const key=u=>'fliptrack_inventory_'+u;
-function read(u){try{const a=JSON.parse(localStorage.getItem(key(u))||'[]');return Array.isArray(a)?a:[]}catch{return []}}
-function persist(u,a){try{localStorage.setItem(key(u),JSON.stringify(a))}catch{console.warn('Local cache full; cloud data remains saved.')}}
-function show(p){page=(!uid||recovering)?'account':p;for(const s of document.querySelectorAll('main section'))s.hidden=s.id!==page;for(const b of document.querySelectorAll('nav button'))b.classList.toggle('active',b.dataset.page===page);render();window.scrollTo(0,0)}
-const icons={home:'<path d="M3 10L12 3l9 7v11H3zM9 21v-8h6v8"/>',inventory:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M10 4v5"/>',add:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>',sales:'<path d="M4 3v18h17M8 17v-5M13 17V8M18 17V5"/>',account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/>'};
-for(const [p,label] of [['home','Home'],['inventory','Inventory'],['add','Add Card'],['sales','Sales'],['account','Account']]){const b=make('button');b.dataset.page=p;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[p]+'</svg>';b.append(document.createTextNode(label));b.onclick=()=>show(p);document.querySelector('nav').append(b)}
-function preview(){for(const side of ['front','back']){const p=el(side+'-preview');p.replaceChildren();if(photos[side]){const img=make('img');img.src=photos[side];img.alt=side;p.append(img)}}}
-function reset(){formVersion++;editing=null;photos={front:null,back:null};el('form').reset();el('form-title').textContent='Add an item';el('submit').textContent='Save item';el('scan-status').textContent='';preview()}
-function switchAccount(session){const next=session?.user?.id||null;if(next===uid&&ready)return;generation++;uid=next;ready=false;items=[];reset();document.querySelector('nav').hidden=!uid||recovering;el('status').textContent=uid?'Successfully logged in!':'Not signed in';el('password').value='';show(uid?'home':'account');if(uid&&!recovering){const g=generation;setTimeout(()=>load(g),0)}}
-async function load(g=generation){const u=uid;if(!u||busy||recovering)return;const v=++loadVersion;ready=false;el('sync-status').textContent='Loading inventory…';try{let rows=[];for(let start=0;;start+=100){const {data,error}=await db.from('inventory').select('*').eq('user_id',u).order('id').range(start,start+99);if(error)throw error;if(g!==generation||v!==loadVersion)return;rows.push(...data);if(data.length<100)break}const local=new Map(read(u).map(i=>[String(i.cloudId),i]));items=rows.map(c=>{const old=local.get(String(c.id));return {id:'cloud-'+c.id,cloudId:c.id,name:c.card_name||'Unnamed card',cost:cents(c.purchase_price),sale:cents(c.selling_price),sold:c.status==='sold',fees:c.fees==null?(old?.fees||0):cents(c.fees),shipping:c.shipping==null?(old?.shipping||0):cents(c.shipping),frontPhoto:c.front_photo??old?.frontPhoto??null,backPhoto:c.back_photo??old?.backPhoto??null}});ready=true;el('sync-status').textContent='Loaded '+items.length+' cloud card(s).';render()}catch(e){if(g===generation&&v===loadVersion)el('sync-status').textContent='Cloud loading failed: '+e.message}}
-function render(){const sold=items.filter(i=>i.sold);if(page==='home'){const revenue=sum(sold,i=>i.sale),cost=sum(sold,i=>i.cost),profit=sum(sold,net);el('stats').replaceChildren();for(const [label,value] of [['Sales revenue',money(revenue)],['Profit',money(profit)],['Items sold',sold.length],['Inventory cost (unsold)',money(sum(items.filter(i=>!i.sold),i=>i.cost))],['Total purchase cost',money(sum(items,i=>i.cost))],['Cost of sold items',money(cost)]]){const d=make('div','stat',label);d.append(make('strong',label==='Profit'?(profit>=0?'positive':'negative'):'',value));el('stats').append(d)}const perf=el('performance');perf.replaceChildren(make('h3','','Sales Performance'),make('p','ratios','Margin: '+percent(profit,revenue)+' · ROI: '+percent(profit,cost)));const rows=[['Revenue',revenue],['Purchase cost',cost],['Selling fees',sum(sold,i=>i.fees)],['Shipping',sum(sold,i=>i.shipping)],['Net profit',profit]];const max=Math.max(1,...rows.map(r=>Math.abs(r[1])));for(const [label,value] of rows){const head=make('div','chartlabel');head.append(make('span','',label),make('strong','',money(value)));const track=make('div','track'),bar=make('div','bar');bar.style.width=Math.abs(value)/max*100+'%';if(value<0)bar.style.background='var(--bad)';track.append(bar);perf.append(head,track)}}else if(page==='inventory'){let a=items.filter(i=>i.name.toLowerCase().includes(el('search').value.toLowerCase()));const f=el('filter').value;if(f!=='all')a=a.filter(i=>i.sold===(f==='sold'));const sorts={profit:(a,b)=>Number(b.sold)-Number(a.sold)||net(b)-net(a),'cost-high':(a,b)=>b.cost-a.cost,'cost-low':(a,b)=>a.cost-b.cost,name:(a,b)=>a.name.localeCompare(b.name)};if(sorts[el('sort').value])a.sort(sorts[el('sort').value]);el('count').textContent=a.length+' matching card(s)';draw(el('items'),a,true)}else if(page==='sales')draw(el('sales-list'),sold,false)}
-function draw(list,arr,actions){list.replaceChildren();if(!arr.length)list.append(make('p','muted','No items yet.'));for(const i of arr){const card=make('article','item'),title=make('div','title');title.append(make('strong','',i.name),make('span','status',i.sold?'SOLD':'IN STOCK'));card.append(title);const values=make('div','values');for(const [label,value,cls] of [['Cost',money(i.cost),''],['Sold',i.sold?money(i.sale):'—',''],['Profit',i.sold?money(net(i)):'—',i.sold?(net(i)>=0?'positive':'negative'):'']]){const d=make('div');d.append(make('small','',label),make('strong',cls,value));values.append(d)}card.append(values);if(i.sold)card.append(make('div','ratios','Margin: '+percent(net(i),i.sale)+' · ROI: '+percent(net(i),i.cost)));const thumbs=make('div','thumbs');for(const [k,label] of [['frontPhoto','Front'],['backPhoto','Back']]){if(!i[k])continue;const b=make('button','thumb'),img=make('img');img.src=i[k];img.alt=label+' card photo';img.loading='lazy';b.append(img,make('small','',label));b.onclick=()=>{el('large-photo').src=i[k];el('photo-dialog').showModal()};thumbs.append(b)}card.append(thumbs);if(actions){const buttons=make('div','actions');for(const [label,cls,fn] of [['Edit','secondary',()=>edit(i)],...(!i.sold?[['Mark as Sold','',()=>{edit(i);el('sale').focus()}]]:[]),['Delete','delete',()=>remove(i)]]){const b=make('button',cls,label);b.onclick=fn;buttons.append(b)}card.append(buttons)}list.append(card)}}
-el('close-photo').onclick=()=>el('photo-dialog').close();el('photo-dialog').onclose=()=>el('large-photo').removeAttribute('src');
-function edit(i){formVersion++;editing=i.cloudId;el('name').value=i.name;for(const k of ['cost','fees','shipping'])el(k).value=dollars(i[k]);el('sale').value=i.sold?dollars(i.sale):'';photos={front:i.frontPhoto,back:i.backPhoto};preview();el('form-title').textContent='Edit item';el('submit').textContent='Save changes';show('add')}
-function canWrite(){if(!uid||!ready||busy||recovering){alert('Sign in and wait for inventory to finish loading.');return false}return true}
-el('form').onsubmit=async e=>{e.preventDefault();if(!canWrite())return;const u=uid,g=generation,id=editing;const i={name:el('name').value.trim(),cost:cents(el('cost').value),sale:cents(el('sale').value),fees:cents(el('fees').value),shipping:cents(el('shipping').value),sold:el('sale').value!=='',frontPhoto:photos.front,backPhoto:photos.back};if(!i.name)return;const row={user_id:u,card_name:i.name,purchase_price:i.cost/100,selling_price:i.sold?i.sale/100:null,status:i.sold?'sold':'in_stock',fees:i.fees/100,shipping:i.shipping/100};const previous=items.find(x=>x.cloudId===id);if(id==null||i.frontPhoto!==previous?.frontPhoto||i.frontPhoto)row.front_photo=i.frontPhoto||'';if(id==null||i.backPhoto!==previous?.backPhoto||i.backPhoto)row.back_photo=i.backPhoto||'';busy=true;el('submit').disabled=true;try{const q=id==null?db.from('inventory').insert(row):db.from('inventory').update(row).eq('id',id).eq('user_id',u);const {data,error}=await q.select('id').single();if(error)throw error;const saved={...i,cloudId:data.id,id:'cloud-'+data.id};persist(u,[saved,...read(u).filter(x=>String(x.cloudId)!==String(data.id))]);if(g===generation){items=[saved,...items.filter(x=>String(x.cloudId)!==String(data.id))];reset();show('inventory')}}catch(e){alert('Cloud save failed: '+e.message)}finally{busy=false;el('submit').disabled=false;if(g!==generation&&uid)load()}};
-async function remove(i){if(!canWrite()||!confirm('Delete this item?'))return;const u=uid,g=generation;busy=true;try{const {error}=await db.from('inventory').delete().eq('id',i.cloudId).eq('user_id',u).select('id').single();if(error)throw error;persist(u,read(u).filter(x=>String(x.cloudId)!==String(i.cloudId)));if(g===generation){items=items.filter(x=>x.cloudId!==i.cloudId);render()}}catch(e){alert('Delete failed: '+e.message)}finally{busy=false;if(g!==generation&&uid)load()}}
-function compress(file){return new Promise((resolve,reject)=>{if(!file.type.startsWith('image/'))return reject(Error('Choose an image.'));const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{try{const s=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));c.getContext('2d').drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.65))}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Could not open photo.'))};img.src=url})}
-for(const side of ['front','back']){const d=make('div','',side+' photo');for(const camera of [true,false]){const input=make('input');input.type='file';input.accept='image/*';input.hidden=true;if(camera)input.setAttribute('capture','environment');const b=make('button',camera?'':'secondary',camera?'Take Photo':'Upload Photo');b.type='button';b.onclick=()=>input.click();input.onchange=async()=>{const g=generation,v=formVersion;try{if(input.files[0]){const image=await compress(input.files[0]);if(g===generation&&v===formVersion){photos[side]=image;preview()}}}catch(e){alert(e.message)}finally{input.value=''}};d.append(b,input)}const p=make('div');p.id=side+'-preview';const b=make('button','delete','Remove Photo');b.type='button';b.onclick=()=>{photos[side]=null;preview()};d.append(p,b);el('photo-fields').append(d)}
-el('scan').onclick=()=>el('scan-file').click();el('scan-file').onchange=async e=>{const file=e.target.files[0];if(!file||!uid)return;const g=generation,v=formVersion;el('scan').disabled=true;el('scan-status').textContent='Identifying your card…';try{const image=await compress(file);const {data:{session}}=await db.auth.getSession();if(!session||g!==generation||v!==formVersion)return;const {data,error}=await db.functions.invoke('identify-card',{body:{image},headers:{Authorization:'Bearer '+session.access_token}});if(error||!data||data.error)throw Error(data?.error||error?.message||'No result');if(g!==generation||v!==formVersion)return;el('name').value=[data.year,data.manufacturer,data.set,data.player,data.card_number?'#'+data.card_number:'',data.parallel,data.serial_number].filter(Boolean).join(' ').slice(0,120);photos.front=image;preview();el('scan-status').textContent='Scan complete. Review details before saving.'}catch(e){if(g===generation&&v===formVersion)el('scan-status').textContent='Scan failed: '+e.message}finally{el('scan').disabled=false;e.target.value=''}};
-async function auth(kind){const email=el('email').value.trim(),password=el('password').value;if(!email||!password)return alert('Enter email and password.');try{const {data,error}=await db.auth[kind]({email,password});el('status').textContent=error?error.message:data.session?'Successfully logged in!':'Check your email to confirm your account.'}catch(e){el('status').textContent=e.message}}
-el('signup').onclick=()=>auth('signUp');el('login').onclick=()=>auth('signInWithPassword');el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)alert(error.message)};
-function recoveryMode(active){recovering=active;el('credentials').hidden=active;el('recovery').hidden=!active;document.querySelector('nav').hidden=active||!uid;if(active){show('account');el('status').textContent='Enter and confirm your new password.'}}
-el('forgot').onclick=async()=>{const email=el('email').value.trim();if(!email){el('status').textContent='Enter your email address first.';return}el('forgot').disabled=true;try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;el('status').textContent='If your account exists, check your email for a password reset link.'}catch(e){el('status').textContent='Reset failed: '+e.message}finally{el('forgot').disabled=false}};
-el('update-password').onclick=async()=>{if(!recovering)return;const password=el('new-password').value;if(password.length<8||password!==el('confirm-password').value){el('status').textContent='Use at least 8 characters and matching passwords.';return}el('update-password').disabled=true;try{const {error}=await db.auth.updateUser({password});if(error)throw error;el('new-password').value=el('confirm-password').value='';const result=await db.auth.signOut();if(result.error)throw result.error;recoveryMode(false);switchAccount(null);el('status').textContent='Password updated! Log in with your new password.'}catch(e){el('status').textContent=e.message}finally{el('update-password').disabled=false}};
-el('cancel').onclick=reset;el('search').oninput=render;el('filter').onchange=render;el('sort').onchange=render;el('reload').onclick=()=>load();el('list-view').onclick=()=>el('items').classList.remove('grid');el('grid-view').onclick=()=>el('items').classList.add('grid');el('export').onclick=()=>{if(!uid||!ready)return;const url=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:'application/json'}));const a=make('a');a.href=url;a.download='fliptrack-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-function theme(light){document.body.classList.toggle('light',light);el('theme').textContent=light?'Switch to Dark Mode':'Switch to Light Mode';try{localStorage.setItem('fliptrack_theme',light?'light':'dark')}catch{}}el('theme').onclick=()=>theme(!document.body.classList.contains('light'));try{theme(localStorage.getItem('fliptrack_theme')==='light')}catch{theme(false)}
-db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recoveryMode(true);return}if(event==='SIGNED_OUT'){recoveryMode(false);switchAccount(null);return}if(recovering)return;if(['INITIAL_SESSION','SIGNED_IN','USER_UPDATED'].includes(event))switchAccount(session)});
 
-const originalLoad = load;
-load = async function(g = generation) {
-  await originalLoad(g);
-  if (!uid || !ready || g !== generation) return;
-  const u = uid;
-  const version = loadVersion;
-  try {
-    const {data, error} = await db.from('inventory')
-      .select('id,estimated_value')
-      .eq('user_id', u)
-      .range(0,999);
-    if (error) throw error;
-    if (g !== generation || u !== uid || version !== loadVersion) return;
-    const values = new Map(data.map(r => [
-      String(r.id), r.estimated_value
-    ]));
-    for (const i of items) {
-      const value = values.get(String(i.cloudId));
-      i.estimatedValue = value == null ? null : cents(value);
-    }
-    render();
-  } catch(e) {
-    console.warn('Market value loading failed', e);
-  }
-};
-
-const originalDraw = draw;
-draw = function(list, arr, actions) {
-  originalDraw(list, arr, actions);
-  if (!actions) return;
-
-  const cards = list.querySelectorAll('article.item');
-
-  arr.forEach((i, index) => {
-    if (i.sold || !cards[index]) return;
-
-    const panel = make('div', 'performance');
-    panel.append(make('h3', '', 'Market Value'));
-
-    const value = i.estimatedValue;
-    const profit = value == null ? null :
-      value - i.cost - i.fees - i.shipping;
-
-    panel.append(make('p', '',
-      'Estimated value: ' +
-      (value == null ? 'Not set' : money(value))
-    ));
-
-    panel.append(make('p',
-      profit == null ? 'muted' :
-      profit >= 0 ? 'positive' : 'negative',
-      'Potential profit: ' +
-      (profit == null ? '—' : money(profit))
-    ));
-
-    panel.append(make('small', 'muted',
-      'Manual estimate using recorded fees and shipping.'
-    ));
-
-    const buttons = make('div', 'actions');
-    const query = encodeURIComponent(i.name);
-    const url = 'https://www.ebay.com/sch/i.html?_nkw=' + query;
-
-    const sold = make('button', '', 'Check Sold Listings');
-    sold.onclick = () => window.open(
-      url + '&LH_Sold=1&LH_Complete=1',
-      '_blank', 'noopener,noreferrer'
-    );
-
-    const active = make('button', 'secondary', 'Active Listings');
-    active.onclick = () => window.open(
-      url, '_blank', 'noopener,noreferrer'
-    );
-
-    const update = make('button', 'secondary', 'Update Value');
-
-    update.onclick = async () => {
-      if (!canWrite()) return;
-
-      const raw = prompt(
-        'Estimated market value ($). Leave blank to clear.',
-        value == null ? '' : dollars(value)
-      );
-
-      if (raw === null) return;
-
-      const amount = raw.trim() === '' ? null : Number(raw);
-
-      if (amount !== null &&
-          (!Number.isFinite(amount) || amount < 0 ||
-           amount > 9999999999.99)) {
-        alert('Enter a valid positive amount or zero.');
-        return;
-      }
-
-      const u = uid;
-      const g = generation;
-      busy = true;
-      update.disabled = true;
-
-      try {
-        const {error} = await db.from('inventory')
-          .update({
-            estimated_value: amount === null ? null : cents(amount)/100
-          })
-          .eq('id', i.cloudId)
-          .eq('user_id', u)
-          .select('id').single();
-
-        if (error) throw error;
-
-        if (g === generation && uid === u) {
-          i.estimatedValue = amount === null ? null : cents(amount);
-          render();
-        }
-      } catch(e) {
-        alert('Value update failed: ' + e.message);
-      } finally {
-        busy = false;
-        update.disabled = false;
-        if (g !== generation && uid) load();
-      }
-    };
-
-    buttons.append(sold, active, update);
-    panel.append(buttons);
-    cards[index].append(panel);
-  });
-};
-
-const saveOriginal = el('form').onsubmit;
-el('form').onsubmit = async function(e) {
-  const g = generation;
-  await saveOriginal.call(this,e);
-  if (g === generation && uid && ready && !busy) {
-    await load(g);
-  }
-};
-
-/* FlipTrack Market Value Improvements */
-
-const marketStyle = document.createElement('style');
-marketStyle.textContent = `
-.item .performance .actions {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 8px;
+function read(u){
+try{
+const a=JSON.parse(localStorage.getItem(key(u))||'[]');
+return Array.isArray(a)?a:[];
+}catch{return []}
 }
-.item .performance .actions button {
-  width: 100%;
-  min-height: 48px;
-  margin: 0;
+
+function persist(u,a){
+try{
+localStorage.setItem(key(u),JSON.stringify(a));
+}catch{
+console.warn('Local cache full; cloud data remains saved.');
 }
-.item .performance .actions button:last-child {
-  grid-column: 1 / -1;
 }
-`;
-document.head.append(marketStyle);
 
-load = async function(g = generation) {
-  if (!uid || busy || recovering) return;
-  await originalLoad(g);
+function syncMessage(text){
+el('sync-status').textContent=text;
+el('inventory-sync').textContent=text;
+}
 
-  if (!uid || !ready || g !== generation) return;
+function show(p){
+page=(!uid||recovering)?'account':p;
+for(const s of document.querySelectorAll('main section')){
+s.hidden=s.id!==page;
+}
+for(const b of document.querySelectorAll('nav button')){
+b.classList.toggle('active',b.dataset.page===page);
+}
+render();
+window.scrollTo(0,0);
+}
 
-  const u = uid;
-  const version = loadVersion;
-  ready = false;
-
-  try {
-    const values = new Map();
-
-    for (let start = 0; ; start += 100) {
-      const {data, error} = await db.from('inventory')
-        .select('id,estimated_value')
-        .eq('user_id', u)
-        .order('id')
-        .range(start, start + 99);
-
-      if (error) throw error;
-
-      if (g !== generation || u !== uid ||
-          version !== loadVersion) return;
-
-      for (const row of data) {
-        values.set(String(row.id), row.estimated_value);
-      }
-
-      if (data.length < 100) break;
-    }
-
-    for (const i of items) {
-      const value = values.get(String(i.cloudId));
-      i.estimatedValue = value == null ? null : cents(value);
-    }
-
-    el('sync-status').textContent =
-      'Loaded ' + items.length + ' cloud card(s).';
-
-  } catch(e) {
-    if (g === generation && version === loadVersion) {
-      el('sync-status').textContent =
-        'Market value loading failed: ' + e.message;
-    }
-  } finally {
-    if (g === generation && u === uid &&
-        version === loadVersion) {
-      ready = true;
-      render();
-    }
-  }
+const icons={
+home:'<path d="M3 10L12 3l9 7v11H3zM9 21v-8h6v8"/>',
+inventory:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M10 4v5"/>',
+add:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>',
+sales:'<path d="M4 3v18h17M8 17v-5M13 17V8M18 17V5"/>',
+account:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/>'
 };
 
-const marketRender = render;
+for(const [p,label] of [
+['home','Home'],
+['inventory','Inventory'],
+['add','Add Card'],
+['sales','Sales'],
+['account','Account']
+]){
+const b=make('button');
+b.dataset.page=p;
+b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[p]+'</svg>';
+b.append(document.createTextNode(label));
+b.onclick=()=>show(p);
+document.querySelector('nav').append(b);
+}
 
-render = function() {
-  marketRender();
+function preview(){
+for(const side of ['front','back']){
+const p=el(side+'-preview');
+p.replaceChildren();
+if(photos[side]){
+const img=make('img');
+img.src=photos[side];
+img.alt=side;
+p.append(img);
+}
+}
+}
 
-  if (page !== 'home') return;
+function clearScan(){
+el('scan-results').hidden=true;
+el('scan-preview').hidden=true;
+el('scan-preview').removeAttribute('src');
+el('scan-text').value='';
+el('scan-name').value='';
+el('scan-progress').hidden=true;
+el('scan-progress').value=0;
+el('scan-status').textContent='Free text recognition. No AI credits required.';
+}
 
-  const stock = items.filter(i => !i.sold);
-  const valued = stock.filter(i => i.estimatedValue != null);
+function reset(){
+formVersion++;
+editing=null;
+photos={front:null,back:null};
+el('form').reset();
+el('form-title').textContent='Add an item';
+el('submit').textContent='Save item';
+clearScan();
+preview();
+formProfit();
+}
 
-  const totalValue = sum(valued, i => i.estimatedValue);
+function switchAccount(session){
+const next=session?.user?.id||null;
+if(next===uid&&ready)return;
+generation++;
+uid=next;
+ready=false;
+items=[];
+reset();
+document.querySelector('nav').hidden=!uid||recovering;
+el('status').textContent=uid?'Successfully logged in!':'Not signed in';
+el('password').value='';
+show(uid?'home':'account');
+if(uid&&!recovering){
+const g=generation;
+setTimeout(()=>load(g),0);
+}
+}
 
-  const potential = sum(valued, i =>
-    i.estimatedValue - i.cost - i.fees - i.shipping
-  );
+async function load(g=generation){
+const u=uid;
+if(!u||busy||recovering)return;
+const v=++loadVersion;
+ready=false;
+syncMessage('Loading inventory…');
 
-  for (const [label, value, cls] of [
-    ['Estimated inventory value',
-      totalValue, ''],
-    ['Total potential profit',
-      potential, potential >= 0 ? 'positive' : 'negative']
-  ]) {
-    const d = make('div', 'stat', label);
-    d.append(make('strong', cls,
-      !ready || !valued.length ? '—' : money(value)));
-    el('stats').append(d);
-  }
+try{
+let rows=[];
 
-  let coverage = el('market-coverage');
+for(let start=0;;start+=100){
+const {data,error}=await db.from('inventory')
+.select('*')
+.eq('user_id',u)
+.order('id')
+.range(start,start+99);
 
-  if (!coverage) {
-    coverage = make('p', 'muted');
-    coverage.id = 'market-coverage';
-    el('stats').after(coverage);
-  }
+if(error)throw error;
+if(g!==generation||v!==loadVersion)return;
+rows.push(...data);
+if(data.length<100)break;
+}
 
-  coverage.textContent = ready
-    ? valued.length + ' of ' + stock.length +
-      ' unsold cards valued. Estimates exclude unvalued cards.'
-    : 'Loading market values…';
+const local=new Map(
+read(u).map(i=>[String(i.cloudId),i])
+);
+
+items=rows.map(c=>{
+const old=local.get(String(c.id));
+return{
+id:'cloud-'+c.id,
+cloudId:c.id,
+name:c.card_name||'Unnamed card',
+cost:cents(c.purchase_price),
+sale:cents(c.selling_price),
+sold:c.status==='sold',
+fees:c.fees==null?(old?.fees||0):cents(c.fees),
+shipping:c.shipping==null?(old?.shipping||0):cents(c.shipping),
+frontPhoto:c.front_photo??old?.frontPhoto??null,
+backPhoto:c.back_photo??old?.backPhoto??null,
+estimatedValue:c.estimated_value==null?null:cents(c.estimated_value)
 };
+});
 
+ready=true;
+syncMessage('Loaded '+items.length+' cloud card(s).');
 render();
 
-/* FlipTrack Smart Card Search */
+}catch(e){
+if(g===generation&&v===loadVersion){
+syncMessage('Cloud loading failed: '+e.message);
+}
+}
+}
 
-const smartDraw = draw;
+function render(){
+const sold=items.filter(i=>i.sold);
 
-draw = function(list, arr, actions) {
-  smartDraw(list, arr, actions);
+if(page==='home'){
+const stock=items.filter(i=>!i.sold);
+const valued=stock.filter(i=>i.estimatedValue!=null);
+const revenue=sum(sold,i=>i.sale);
+const cost=sum(sold,i=>i.cost);
+const profit=sum(sold,net);
+const totalValue=sum(valued,i=>i.estimatedValue);
+const potential=sum(valued,i=>i.estimatedValue-i.cost-i.fees-i.shipping);
 
-  if (!actions) return;
+el('stats').replaceChildren();
 
-  const cards = list.querySelectorAll('article.item');
+for(const [label,value,cls] of [
+['Sales revenue',money(revenue),''],
+['Profit',money(profit),profit>=0?'positive':'negative'],
+['Items sold',sold.length,''],
+['Inventory cost (unsold)',money(sum(stock,i=>i.cost)),''],
+['Total purchase cost',money(sum(items,i=>i.cost)),''],
+['Cost of sold items',money(cost),''],
+['Estimated inventory value',valued.length?money(totalValue):'—',''],
+['Total potential profit',valued.length?money(potential):'—',potential>=0?'positive':'negative']
+]){
+const d=make('div','stat',label);
+d.append(make('strong',cls,ready?value:'—'));
+el('stats').append(d);
+}
 
-  arr.forEach((i, index) => {
-    if (i.sold || !cards[index]) return;
+el('market-coverage').textContent=ready?
+valued.length+' of '+stock.length+' unsold cards valued. Estimates exclude unvalued cards.':
+'Loading market values…';
 
-    const panel = cards[index].querySelector('.performance');
-    if (!panel) return;
+const perf=el('performance');
+perf.replaceChildren(
+make('h3','','Sales Performance'),
+make('p','ratios','Margin: '+percent(profit,revenue)+' · ROI: '+percent(profit,cost))
+);
 
-    const buttons = panel.querySelector('.actions');
-    if (!buttons) return;
+const rows=[
+['Revenue',revenue],
+['Purchase cost',cost],
+['Selling fees',sum(sold,i=>i.fees)],
+['Shipping',sum(sold,i=>i.shipping)],
+['Net profit',profit]
+];
 
-    const search = make('input');
-    search.type = 'search';
-    search.placeholder = 'Adjust card search';
-    search.value = i.name
-      .replace(/\btest\b/gi, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+const max=Math.max(1,...rows.map(r=>Math.abs(r[1])));
 
-    search.style.marginBottom = '10px';
+for(const [label,value] of rows){
+const head=make('div','chartlabel');
+head.append(make('span','',label),make('strong','',money(value)));
+const track=make('div','track');
+const bar=make('div','bar');
+bar.style.width=Math.abs(value)/max*100+'%';
+if(value<0)bar.style.background='var(--bad)';
+track.append(bar);
+perf.append(head,track);
+}
 
-    const label = make('label', '', 'Smart Card Search');
+}else if(page==='inventory'){
+let a=items.filter(i=>i.name.toLowerCase().includes(el('search').value.toLowerCase()));
+const f=el('filter').value;
+if(f!=='all')a=a.filter(i=>i.sold===(f==='sold'));
 
-    const hint = make('p', 'muted',
-      'Refine player, year, set, card number or parallel.'
-    );
-
-    hint.style.fontSize = '12px';
-
-    panel.insertBefore(label, buttons);
-    panel.insertBefore(search, buttons);
-    panel.insertBefore(hint, buttons);
-
-    const openSearch = sold => {
-      const query = search.value.trim();
-
-      if (!query) {
-        alert('Enter card search details.');
-        return;
-      }
-
-      const url =
-        'https://www.ebay.com/sch/i.html?_nkw=' +
-        encodeURIComponent(query) +
-        (sold ? '&LH_Sold=1&LH_Complete=1' : '');
-
-      window.open(url, '_blank', 'noopener,noreferrer');
-    };
-
-    const controls = buttons.querySelectorAll('button');
-
-    controls[0].onclick = () => openSearch(true);
-    controls[1].onclick = () => openSearch(false);
-  });
+const sorts={
+profit:(a,b)=>Number(b.sold)-Number(a.sold)||net(b)-net(a),
+'cost-high':(a,b)=>b.cost-a.cost,
+'cost-low':(a,b)=>a.cost-b.cost,
+name:(a,b)=>a.name.localeCompare(b.name)
 };
 
+if(sorts[el('sort').value])a.sort(sorts[el('sort').value]);
+el('count').textContent=a.length+' matching card(s)';
+draw(el('items'),a,true);
+
+}else if(page==='sales'){
+draw(el('sales-list'),sold,false);
+}
+}
+
+function openSearch(query,sold){
+query=query.trim();
+if(!query){
+alert('Enter card search details.');
+return;
+}
+const url='https://www.ebay.com/sch/i.html?_nkw='+
+encodeURIComponent(query)+
+(sold?'&LH_Sold=1&LH_Complete=1':'');
+window.open(url,'_blank','noopener,noreferrer');
+}
+
+function marketPanel(i){
+const panel=make('div','performance');
+panel.append(make('h3','','Market Value'));
+
+const value=i.estimatedValue;
+const profit=value==null?null:value-i.cost-i.fees-i.shipping;
+
+panel.append(make('p','','Estimated value: '+(value==null?'Not set':money(value))));
+panel.append(make('p',profit==null?'muted':profit>=0?'positive':'negative',
+'Potential profit: '+(profit==null?'—':money(profit))));
+
+panel.append(make('small','muted','Manual estimate using recorded fees and shipping.'));
+
+const label=make('label','','Smart Card Search');
+const search=make('input');
+search.type='search';
+search.placeholder='Adjust card search';
+search.value=i.name.replace(/\btest\b/gi,'').replace(/\s+/g,' ').trim();
+label.append(search);
+panel.append(label);
+
+const hint=make('p','muted','Refine player, year, set, card number or parallel.');
+hint.style.fontSize='12px';
+panel.append(hint);
+
+const buttons=make('div','market-actions');
+const sold=make('button','','Check Sold Listings');
+const active=make('button','secondary','Active Listings');
+const update=make('button','secondary','Update Value');
+
+sold.onclick=()=>openSearch(search.value,true);
+active.onclick=()=>openSearch(search.value,false);
+
+update.onclick=async()=>{
+if(!canWrite())return;
+
+const raw=prompt('Estimated market value ($). Leave blank to clear.',
+value==null?'':dollars(value));
+
+if(raw===null)return;
+const amount=raw.trim()===''?null:Number(raw);
+
+if(amount!==null&&(!Number.isFinite(amount)||amount<0||amount>9999999999.99)){
+alert('Enter a valid amount or zero.');
+return;
+}
+
+const u=uid,g=generation;
+busy=true;
+update.disabled=true;
+
+try{
+const {error}=await db.from('inventory')
+.update({estimated_value:amount===null?null:cents(amount)/100})
+.eq('id',i.cloudId)
+.eq('user_id',u)
+.select('id').single();
+
+if(error)throw error;
+
+if(g===generation&&uid===u){
+i.estimatedValue=amount===null?null:cents(amount);
+persist(u,items);
 render();
-
-
-/* FlipTrack Market Value Disclaimer */
-
-const disclaimerDraw = draw;
-
-draw = function(list, arr, actions) {
-  disclaimerDraw(list, arr, actions);
-
-  if (!actions) return;
-
-  list.querySelectorAll('article.item').forEach(card => {
-    const panel = card.querySelector('.performance');
-    if (!panel || panel.querySelector('.market-disclaimer')) return;
-
-    const notice = document.createElement('p');
-    notice.className = 'muted market-disclaimer';
-    notice.style.fontSize = '12px';
-    notice.style.lineHeight = '1.5';
-    notice.style.marginTop = '14px';
-
-    notice.textContent =
-      'Market values are user-entered estimates and are not guaranteed. FlipTrack is independent and is not affiliated with or endorsed by eBay. External listings are subject to their respective website terms.';
-
-    panel.appendChild(notice);
-  });
+}
+}catch(e){
+alert('Value update failed: '+e.message);
+}finally{
+busy=false;
+update.disabled=false;
+if(g!==generation&&uid)load();
+}
 };
 
-render();
+buttons.append(sold,active,update);
+panel.append(buttons);
 
+const notice=make('p','muted',
+'Market values are user-entered estimates and are not guaranteed. RipReign is independent and is not affiliated with or endorsed by eBay. External listings are subject to their respective website terms.');
 
-/* RipReign Branding Update */
+notice.style.cssText='font-size:12px;line-height:1.5;margin-top:14px';
+panel.append(notice);
+return panel;
+}
 
-document.title = 'RipReign';
-document.querySelector('header h1').textContent = 'RipReign';
-document.querySelector('.brand').textContent = 'RR';
-document.querySelector('#account h2').textContent = 'RipReign Account';
+function draw(list,arr,actions){
+list.replaceChildren();
 
-const branding = document.createElement('div');
-branding.style.cssText = 'text-align:center;padding:8px 0 16px;color:var(--gold)';
-branding.innerHTML = '<h1>RipReign</h1><p>Collect. Track. Dominate.</p><small>By GiGi &amp; Pa Sports Cards</small>';
-document.querySelector('.banner').after(branding);
+if(!arr.length)list.append(make('p','muted','No items yet.'));
 
-const previousDraw = draw;
-draw = function(list, arr, actions) {
-  previousDraw(list, arr, actions);
-  list.querySelectorAll('.market-disclaimer').forEach(notice => {
-    notice.textContent = notice.textContent.replace('FlipTrack', 'RipReign');
-  });
+for(const i of arr){
+const card=make('article','item');
+const title=make('div','title');
+
+title.append(
+make('strong','',i.name),
+make('span','status',i.sold?'SOLD':'IN STOCK')
+);
+
+card.append(title);
+
+const values=make('div','values');
+
+for(const [label,value,cls] of [
+['Cost',money(i.cost),''],
+['Sold',i.sold?money(i.sale):'—',''],
+['Profit',i.sold?money(net(i)):'—',i.sold?(net(i)>=0?'positive':'negative'):'']
+]){
+const d=make('div');
+d.append(make('small','',label),make('strong',cls,value));
+values.append(d);
+}
+
+card.append(values);
+
+if(i.sold){
+card.append(make('div','ratios','Margin: '+percent(net(i),i.sale)+' · ROI: '+percent(net(i),i.cost)));
+card.append(make('p','muted','Fees: '+money(i.fees)+' · Shipping: '+money(i.shipping)));
+}
+
+const thumbs=make('div','thumbs');
+
+for(const [k,label] of [['frontPhoto','Front'],['backPhoto','Back']]){
+if(!i[k])continue;
+const b=make('button','thumb');
+const img=make('img');
+img.src=i[k];
+img.alt=label+' card photo';
+img.loading='lazy';
+b.append(img,make('small','',label));
+b.onclick=()=>{
+el('large-photo').src=i[k];
+el('photo-dialog').showModal();
+};
+thumbs.append(b);
+}
+
+card.append(thumbs);
+
+if(actions){
+const buttons=make('div','actions');
+
+for(const [label,cls,fn] of [
+['Edit','secondary',()=>edit(i)],
+...(!i.sold?[['Quick Sell','',()=>{edit(i);el('sale').focus()}]]:[]),
+['Delete','delete',()=>remove(i)]
+]){
+const b=make('button',cls,label);
+b.onclick=fn;
+buttons.append(b);
+}
+
+card.append(buttons);
+
+if(!i.sold)card.append(marketPanel(i));
+}
+
+list.append(card);
+}
+}
+
+el('close-photo').onclick=()=>el('photo-dialog').close();
+el('photo-dialog').onclose=()=>el('large-photo').removeAttribute('src');
+
+function edit(i){
+formVersion++;
+clearScan();
+editing=i.cloudId;
+el('name').value=i.name;
+
+for(const k of ['cost','fees','shipping']){
+el(k).value=dollars(i[k]);
+}
+
+el('sale').value=i.sold?dollars(i.sale):'';
+el('estimate').value=i.estimatedValue==null?'':dollars(i.estimatedValue);
+photos={front:i.frontPhoto,back:i.backPhoto};
+preview();
+formProfit();
+
+el('form-title').textContent='Edit item';
+el('submit').textContent='Save changes';
+show('add');
+}
+
+function formProfit(){
+const sale=el('sale').value;
+const estimate=el('estimate').value;
+const price=sale!==''?sale:estimate;
+
+if(price===''){
+el('form-profit').textContent='';
+return;
+}
+
+const profit=cents(price)-cents(el('cost').value)-cents(el('fees').value)-cents(el('shipping').value);
+
+el('form-profit').className=profit>=0?'positive':'negative';
+el('form-profit').textContent=(sale!==''?'Net profit: ':'Potential profit: ')+money(profit);
+}
+
+for(const id of ['cost','sale','estimate','fees','shipping']){
+el(id).oninput=formProfit;
+}
+
+function canWrite(){
+if(!uid||!ready||busy||recovering){
+alert('Sign in and wait for inventory to finish loading.');
+return false;
+}
+return true;
+}
+
+el('form').onsubmit=async e=>{
+e.preventDefault();
+if(!canWrite())return;
+
+const u=uid,g=generation,id=editing;
+
+const i={
+name:el('name').value.trim(),
+cost:cents(el('cost').value),
+sale:cents(el('sale').value),
+fees:cents(el('fees').value),
+shipping:cents(el('shipping').value),
+sold:el('sale').value!=='',
+frontPhoto:photos.front,
+backPhoto:photos.back,
+estimatedValue:el('estimate').value===''?null:cents(el('estimate').value)
 };
 
+if(!i.name)return;
+
+const row={
+user_id:u,
+card_name:i.name,
+purchase_price:i.cost/100,
+selling_price:i.sold?i.sale/100:null,
+status:i.sold?'sold':'in_stock',
+fees:i.fees/100,
+shipping:i.shipping/100,
+estimated_value:i.estimatedValue===null?null:i.estimatedValue/100
+};
+
+const previous=items.find(x=>x.cloudId===id);
+
+if(id==null||i.frontPhoto!==previous?.frontPhoto||i.frontPhoto){
+row.front_photo=i.frontPhoto||'';
+}
+
+if(id==null||i.backPhoto!==previous?.backPhoto||i.backPhoto){
+row.back_photo=i.backPhoto||'';
+}
+
+busy=true;
+el('submit').disabled=true;
+
+try{
+const q=id==null?
+db.from('inventory').insert(row):
+db.from('inventory').update(row).eq('id',id).eq('user_id',u);
+
+const {data,error}=await q.select('id').single();
+if(error)throw error;
+
+const saved={...i,cloudId:data.id,id:'cloud-'+data.id};
+
+persist(u,[saved,...read(u).filter(x=>String(x.cloudId)!==String(data.id))]);
+
+if(g===generation){
+items=[saved,...items.filter(x=>String(x.cloudId)!==String(data.id))];
+reset();
+show('inventory');
+}
+
+}catch(e){
+alert('Cloud save failed: '+e.message);
+}finally{
+busy=false;
+el('submit').disabled=false;
+if(g!==generation&&uid)load();
+}
+};
+
+async function remove(i){
+if(!canWrite()||!confirm('Delete this item?'))return;
+const u=uid,g=generation;
+busy=true;
+
+try{
+const {error}=await db.from('inventory')
+.delete()
+.eq('id',i.cloudId)
+.eq('user_id',u)
+.select('id').single();
+
+if(error)throw error;
+
+persist(u,read(u).filter(x=>String(x.cloudId)!==String(i.cloudId)));
+
+if(g===generation){
+items=items.filter(x=>x.cloudId!==i.cloudId);
 render();
+}
+}catch(e){
+alert('Delete failed: '+e.message);
+}finally{
+busy=false;
+if(g!==generation&&uid)load();
+}
+}
 
-document.querySelector('.banner').src = 'ripreign-header.webp';
-branding.remove();
+function compress(file,maxSize=900,quality=.65){
+return new Promise((resolve,reject)=>{
+if(!file.type.startsWith('image/')){
+return reject(Error('Choose an image.'));
+}
 
-</script></body></html>
+const url=URL.createObjectURL(file);
+const img=new Image();
 
+img.onload=()=>{
+try{
+const s=Math.min(1,maxSize/Math.max(img.width,img.height));
+const c=document.createElement('canvas');
+c.width=Math.max(1,Math.round(img.width*s));
+c.height=Math.max(1,Math.round(img.height*s));
+c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+resolve(c.toDataURL('image/jpeg',quality));
+}catch(e){
+reject(e);
+}finally{
+URL.revokeObjectURL(url);
+}
+};
 
+img.onerror=()=>{
+URL.revokeObjectURL(url);
+reject(Error('Could not open photo.'));
+};
 
+img.src=url;
+});
+}
+
+for(const side of ['front','back']){
+const d=make('div','',side+' photo');
+
+for(const camera of [true,false]){
+const input=make('input');
+input.type='file';
+input.accept='image/*';
+input.hidden=true;
+
+if(camera)input.setAttribute('capture','environment');
+
+const b=make('button',camera?'':'secondary',camera?'Take Photo':'Upload Photo');
+b.type='button';
+b.onclick=()=>input.click();
+
+input.onchange=async()=>{
+const g=generation,v=formVersion;
+
+try{
+if(input.files[0]){
+const image=await compress(input.files[0]);
+
+if(g===generation&&v===formVersion){
+photos[side]=image;
+preview();
+}
+}
+}catch(e){
+alert(e.message);
+}finally{
+input.value='';
+}
+};
+
+d.append(b,input);
+}
+
+const p=make('div');
+p.id=side+'-preview';
+
+const b=make('button','delete','Remove Photo');
+b.type='button';
+b.onclick=()=>{
+photos[side]=null;
+preview();
+};
+
+d.append(p,b);
+el('photo-fields').append(d);
+}
+
+/* RIPREIGN FREE SMART SCAN */
+
+function loadOCR(){
+if(window.Tesseract)return Promise.resolve(window.Tesseract);
+if(ocrPromise)return ocrPromise;
+
+ocrPromise=new Promise((resolve,reject)=>{
+const script=document.createElement('script');
+script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+
+script.onload=()=>{
+if(window.Tesseract)resolve(window.Tesseract);
+else reject(Error('Scanner library unavailable.'));
+};
+
+script.onerror=()=>{
+script.remove();
+reject(Error('Could not load scanner. Check your internet connection.'));
+};
+
+document.head.append(script);
+}).catch(e=>{
+ocrPromise=null;
+throw e;
+});
+
+return ocrPromise;
+}
+
+function suggestName(text){
+return text
+.replace(/[^\p{L}\p{N}\s#./&'-]/gu,' ')
+.replace(/\s+/g,' ')
+.trim()
+.slice(0,120);
+}
+
+async function smartScan(file){
+if(!file||!uid||scanning)return;
+
+const g=generation,v=formVersion;
+const current=()=>g===generation&&v===formVersion;
+
+scanning=true;
+let worker=null;
+
+clearScan();
+
+el('scan-camera').disabled=true;
+el('scan-upload').disabled=true;
+el('scan-progress').hidden=false;
+el('scan-status').textContent='Preparing your card…';
+
+try{
+const savedImage=await compress(file);
+const scanImage=await compress(file,1800,.92);
+
+if(!current())return;
+
+photos.front=savedImage;
+preview();
+
+el('scan-preview').src=savedImage;
+el('scan-preview').hidden=false;
+el('scan-status').textContent='Loading free text recognition…';
+
+const OCR=await loadOCR();
+if(!current())return;
+
+worker=await OCR.createWorker('eng',1,{
+logger:m=>{
+if(!current())return;
+
+if(m.status==='recognizing text'){
+el('scan-progress').value=Math.round((m.progress||0)*100);
+el('scan-status').textContent='Reading card text… '+el('scan-progress').value+'%';
+}else{
+el('scan-status').textContent='Preparing scanner…';
+}
+}
+});
+
+if(!current())return;
+
+const result=await worker.recognize(scanImage);
+if(!current())return;
+
+const text=(result.data.text||'').trim();
+const suggested=suggestName(text);
+
+el('scan-text').value=text;
+el('scan-name').value=suggested||el('name').value;
+el('scan-results').hidden=false;
+el('scan-progress').value=100;
+
+if(suggested){
+if(!el('name').value)el('name').value=suggested;
+
+el('scan-status').textContent=
+'Scan complete. Review and correct the card details before saving.';
+}else{
+el('scan-status').textContent=
+'Photo saved, but no clear text was detected. Enter the card details manually.';
+}
+
+}catch(e){
+if(current()){
+el('scan-status').textContent='Scan unavailable: '+e.message+' You can still enter details manually.';
+el('scan-name').value=el('name').value;
+el('scan-results').hidden=false;
+}
+}finally{
+if(worker){
+try{await worker.terminate()}catch(e){console.warn(e)}
+}
+
+scanning=false;
+el('scan-camera').disabled=false;
+el('scan-upload').disabled=false;
+el('scan-progress').hidden=true;
+}
+}
+
+el('scan-camera').onclick=()=>el('camera-file').click();
+el('scan-upload').onclick=()=>el('scan-file').click();
+
+for(const id of ['camera-file','scan-file']){
+el(id).onchange=async e=>{
+const file=e.target.files[0];
+e.target.value='';
+await smartScan(file);
+};
+}
+
+el('apply-scan').onclick=()=>{
+const name=el('scan-name').value.trim();
+
+if(!name){
+alert('Enter the card details first.');
+return;
+}
+
+el('name').value=name.slice(0,120);
+el('scan-status').textContent='Card details applied. Enter your purchase cost and save.';
+el('name').scrollIntoView({behavior:'smooth',block:'center'});
+};
+
+el('scan-sold').onclick=()=>openSearch(el('scan-name').value,true);
+el('scan-active').onclick=()=>openSearch(el('scan-name').value,false);
+
+/* ACCOUNT MANAGEMENT */
+
+async function auth(kind){
+const email=el('email').value.trim();
+const password=el('password').value;
+
+if(!email||!password){
+alert('Enter email and password.');
+return;
+}
+
+try{
+const {data,error}=await db.auth[kind]({email,password});
+
+el('status').textContent=error?
+error.message:
+data.session?
+'Successfully logged in!':
+'Check your email to confirm your account.';
+
+}catch(e){
+el('status').textContent=e.message;
+}
+}
+
+el('signup').onclick=()=>auth('signUp');
+el('login').onclick=()=>auth('signInWithPassword');
+
+el('logout').onclick=async()=>{
+const {error}=await db.auth.signOut();
+if(error)alert(error.message);
+};
+
+function recoveryMode(active){
+recovering=active;
+el('credentials').hidden=active;
+el('recovery').hidden=!active;
+document.querySelector('nav').hidden=active||!uid;
+
+if(active){
+show('account');
+el('status').textContent='Enter and confirm your new password.';
+}
+}
+
+el('forgot').onclick=async()=>{
+const email=el('email').value.trim();
+
+if(!email){
+el('status').textContent='Enter your email address first.';
+return;
+}
+
+el('forgot').disabled=true;
+
+try{
+const {error}=await db.auth.resetPasswordForEmail(email,{
+redirectTo:location.origin+location.pathname
+});
+
+if(error)throw error;
+
+el('status').textContent='If your account exists, check your email for a password reset link.';
+
+}catch(e){
+el('status').textContent='Reset failed: '+e.message;
+}finally{
+el('forgot').disabled=false;
+}
+};
+
+el('update-password').onclick=async()=>{
+if(!recovering)return;
+
+const password=el('new-password').value;
+
+if(password.length<8||password!==el('confirm-password').value){
+el('status').textContent='Use at least 8 characters and matching passwords.';
+return;
+}
+
+el('update-password').disabled=true;
+
+try{
+const {error}=await db.auth.updateUser({password});
+if(error)throw error;
+
+el('new-password').value='';
+el('confirm-password').value='';
+
+const result=await db.auth.signOut();
+if(result.error)throw result.error;
+
+recoveryMode(false);
+switchAccount(null);
+el('status').textContent='Password updated! Log in with your new password.';
+
+}catch(e){
+el('status').textContent=e.message;
+}finally{
+el('update-password').disabled=false;
+}
+};
+
+/* INVENTORY CONTROLS */
+
+el('cancel').onclick=reset;
+el('search').oninput=render;
+el('filter').onchange=render;
+el('sort').onchange=render;
+el('reload').onclick=()=>load();
+
+el('list-view').onclick=()=>el('items').classList.remove('grid');
+el('grid-view').onclick=()=>el('items').classList.add('grid');
+
+el('export').onclick=()=>{
+if(!uid||!ready)return;
+
+const url=URL.createObjectURL(
+new Blob([JSON.stringify(items,null,2)],{type:'application/json'})
+);
+
+const a=make('a');
+a.href=url;
+a.download='ripreign-backup.json';
+a.click();
+
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+/* THEME */
+
+function theme(light){
+document.body.classList.toggle('light',light);
+el('theme').textContent=light?'Switch to Dark Mode':'Switch to Light Mode';
+
+try{
+localStorage.setItem('fliptrack_theme',light?'light':'dark');
+}catch{}
+}
+
+el('theme').onclick=()=>theme(!document.body.classList.contains('light'));
+
+try{
+theme(localStorage.getItem('fliptrack_theme')==='light');
+}catch{
+theme(false);
+}
+
+/* INITIALIZE */
+
+db.auth.onAuthStateChange((event,session)=>{
+if(event==='PASSWORD_RECOVERY'){
+recoveryMode(true);
+return;
+}
+
+if(event==='SIGNED_OUT'){
+recoveryMode(false);
+switchAccount(null);
+return;
+}
+
+if(recovering)return;
+
+if(['INITIAL_SESSION','SIGNED_IN','USER_UPDATED'].includes(event)){
+switchAccount(session);
+}
+});
+
+</script>
+</body>
+</html>
