@@ -107,4 +107,136 @@ function compress(file){return new Promise((resolve,reject)=>{if(!file.type.star
 for(const side of ['front','back']){const d=document.createElement('div');d.textContent=side+' photo';for(const camera of [true,false]){const input=document.createElement('input');input.type='file';input.accept='image/*';input.hidden=true;if(camera)input.setAttribute('capture','environment');const b=document.createElement('button');b.type='button';b.textContent=camera?'📷 Take Photo':'🖼️ Upload Photo';b.onclick=()=>input.click();input.onchange=async()=>{const g=generation;try{if(input.files[0]){const image=await compress(input.files[0]);if(g===generation){photos[side]=image;preview()}}}catch(e){alert(e.message)}finally{input.value=''}};d.append(b,input)}const p=document.createElement('div');p.id=side+'-preview';const b=document.createElement('button');b.type='button';b.textContent='Remove '+side;b.onclick=()=>{photos[side]=null;preview()};d.append(p,b);el('photo-fields').append(d)}
 el('scan').onclick=()=>el('scan-file').click();el('scan-file').onchange=async e=>{const file=e.target.files[0];if(!file||!uid)return;const g=generation;el('scan').disabled=true;el('scan-status').textContent='Identifying your card…';try{const image=await compress(file);const {data:{session}}=await db.auth.getSession();if(!session||g!==generation)return;const {data,error}=await db.functions.invoke('identify-card',{body:{image},headers:{Authorization:'Bearer '+session.access_token}});if(error||!data||data.error)throw Error(data?.error||error?.message||'No result');if(g!==generation)return;el('name').value=[data.year,data.manufacturer,data.set,data.player,data.card_number?'#'+data.card_number:'',data.parallel,data.serial_number].filter(Boolean).join(' ').slice(0,120);photos.front=image;preview();el('scan-status').textContent='Scan complete. Review details before saving.'}catch(e){if(g===generation)el('scan-status').textContent='Scan failed: '+e.message}finally{el('scan').disabled=false;e.target.value=''}};
 el('cancel').onclick=reset;el('search').oninput=render;el('reload').onclick=()=>load();el('export').onclick=()=>{if(!uid||!ready)return;const url=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='fliptrack-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};for(const b of document.querySelectorAll('nav button'))b.onclick=()=>show(b.dataset.page);render();db.auth.onAuthStateChange((event,session)=>{if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event))switchAccount(session)});
+</script>
+<script>
+(() => {
+  let recovering = false;
+
+  const forgot = document.createElement('button');
+  forgot.id = 'forgot';
+  forgot.className = 'secondary';
+  forgot.textContent = 'Forgot Password?';
+  el('login').after(forgot);
+
+  const panel = document.createElement('div');
+  panel.hidden = true;
+  panel.innerHTML = `
+    <h2>Reset Your Password</h2>
+    <label>New password</label>
+    <input id="new-password" type="password"
+      autocomplete="new-password"
+      placeholder="At least 8 characters">
+    <label>Confirm password</label>
+    <input id="confirm-password" type="password"
+      autocomplete="new-password"
+      placeholder="Confirm new password">
+    <button id="update-password">
+      Save New Password
+    </button>
+  `;
+  el('status').before(panel);
+
+  function recoveryMode(active) {
+    recovering = active;
+    panel.hidden = !active;
+    for (const id of [
+      'email','password','signup','login',
+      'logout','forgot'
+    ]) {
+      el(id).hidden = active;
+    }
+    if (active) {
+      show('account');
+      document.querySelector('nav').hidden = true;
+      el('status').textContent =
+        'Enter and confirm your new password.';
+    }
+  }
+
+  forgot.onclick = async () => {
+    const email = el('email').value.trim();
+    if (!email) {
+      el('status').textContent =
+        'Enter your email address first.';
+      return;
+    }
+
+    forgot.disabled = true;
+    el('status').textContent =
+      'Sending reset email…';
+
+    try {
+      const {error} =
+        await db.auth.resetPasswordForEmail(email, {
+          redirectTo:
+            location.origin + location.pathname
+        });
+
+      if (error) throw error;
+
+      el('status').textContent =
+        'If your account exists, check your email for a password reset link.';
+    } catch (e) {
+      el('status').textContent =
+        'Reset failed: ' + e.message;
+    } finally {
+      forgot.disabled = false;
+    }
+  };
+
+  db.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY' && session) {
+      recoveryMode(true);
+    } else if (event === 'SIGNED_OUT') {
+      recoveryMode(false);
+    } else if (recovering) {
+      recoveryMode(true);
+    }
+  });
+
+  el('update-password').onclick = async () => {
+    if (!recovering) return;
+
+    const password = el('new-password').value;
+    const confirm = el('confirm-password').value;
+
+    if (password.length < 8) {
+      el('status').textContent =
+        'Use at least 8 characters.';
+      return;
+    }
+
+    if (password !== confirm) {
+      el('status').textContent =
+        'Passwords do not match.';
+      return;
+    }
+
+    el('update-password').disabled = true;
+
+    try {
+      const {error} =
+        await db.auth.updateUser({password});
+
+      if (error) throw error;
+
+      el('new-password').value = '';
+      el('confirm-password').value = '';
+
+      const result = await db.auth.signOut();
+      if (result.error) throw result.error;
+
+      recoveryMode(false);
+      switchAccount(null);
+
+      el('status').textContent =
+        'Password updated! Log in with your new password.';
+    } catch (e) {
+      el('status').textContent = e.message;
+    } finally {
+      el('update-password').disabled = false;
+    }
+  };
+})();
 </script></body></html>
+
