@@ -178,5 +178,125 @@ el('form').onsubmit = async function(e) {
     await load(g);
   }
 };
+
+/* FlipTrack Market Value Improvements */
+
+const marketStyle = document.createElement('style');
+marketStyle.textContent = `
+.item .performance .actions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+}
+.item .performance .actions button {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+}
+.item .performance .actions button:last-child {
+  grid-column: 1 / -1;
+}
+`;
+document.head.append(marketStyle);
+
+load = async function(g = generation) {
+  if (!uid || busy || recovering) return;
+  await originalLoad(g);
+
+  if (!uid || !ready || g !== generation) return;
+
+  const u = uid;
+  const version = loadVersion;
+  ready = false;
+
+  try {
+    const values = new Map();
+
+    for (let start = 0; ; start += 100) {
+      const {data, error} = await db.from('inventory')
+        .select('id,estimated_value')
+        .eq('user_id', u)
+        .order('id')
+        .range(start, start + 99);
+
+      if (error) throw error;
+
+      if (g !== generation || u !== uid ||
+          version !== loadVersion) return;
+
+      for (const row of data) {
+        values.set(String(row.id), row.estimated_value);
+      }
+
+      if (data.length < 100) break;
+    }
+
+    for (const i of items) {
+      const value = values.get(String(i.cloudId));
+      i.estimatedValue = value == null ? null : cents(value);
+    }
+
+    el('sync-status').textContent =
+      'Loaded ' + items.length + ' cloud card(s).';
+
+  } catch(e) {
+    if (g === generation && version === loadVersion) {
+      el('sync-status').textContent =
+        'Market value loading failed: ' + e.message;
+    }
+  } finally {
+    if (g === generation && u === uid &&
+        version === loadVersion) {
+      ready = true;
+      render();
+    }
+  }
+};
+
+const marketRender = render;
+
+render = function() {
+  marketRender();
+
+  if (page !== 'home') return;
+
+  const stock = items.filter(i => !i.sold);
+  const valued = stock.filter(i => i.estimatedValue != null);
+
+  const totalValue = sum(valued, i => i.estimatedValue);
+
+  const potential = sum(valued, i =>
+    i.estimatedValue - i.cost - i.fees - i.shipping
+  );
+
+  for (const [label, value, cls] of [
+    ['Estimated inventory value',
+      totalValue, ''],
+    ['Total potential profit',
+      potential, potential >= 0 ? 'positive' : 'negative']
+  ]) {
+    const d = make('div', 'stat', label);
+    d.append(make('strong', cls,
+      !ready || !valued.length ? '—' : money(value)));
+    el('stats').append(d);
+  }
+
+  let coverage = el('market-coverage');
+
+  if (!coverage) {
+    coverage = make('p', 'muted');
+    coverage.id = 'market-coverage';
+    el('stats').after(coverage);
+  }
+
+  coverage.textContent = ready
+    ? valued.length + ' of ' + stock.length +
+      ' unsold cards valued. Estimates exclude unvalued cards.'
+    : 'Loading market values…';
+};
+
+render();
+
 </script></body></html>
+
 
