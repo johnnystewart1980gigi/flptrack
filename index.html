@@ -551,6 +551,49 @@ render();
   dialog.addEventListener('close',()=>{target=null;account=null;amount.value='';refresh();});
   render();
 })();
+/* FlipTrack unified Add/Edit Market Value — additive upgrade */
+(() => {
+  const form=el('form');
+  if(el('unified-market'))return;
+  const panel=make('div','performance');panel.id='unified-market';
+  const query=make('input');query.type='search';query.placeholder='Player, year, set, card number or parallel';
+  const amount=make('input');amount.type='number';amount.min='0';amount.max='9999999999.99';amount.step='0.01';amount.placeholder='Not set';
+  const profit=make('p','muted');profit.setAttribute('role','status');
+  const label=(text,input)=>{const l=make('label','',text);l.append(input);return l;};
+  const buttons=make('div','actions');
+  function button(text,cls,fn){const b=make('button',cls,text);b.type='button';b.onclick=fn;return b;}
+  function search(sold){const q=query.value.trim()||el('name').value.trim();if(!q)return alert('Enter card details first.');window.open('https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(q)+(sold?'&LH_Sold=1&LH_Complete=1':''),'_blank','noopener,noreferrer');}
+  buttons.append(button('Check Sold Listings','',()=>search(true)),button('Active Listings','secondary',()=>search(false)));
+  panel.append(make('h3','','Market Value'),label('Smart Card Search',query),buttons,label('Estimated market value ($)',amount),profit,make('p','muted market-disclaimer','Manual estimate using recorded fees and shipping. Market values are not guaranteed. FlipTrack is independent and is not affiliated with or endorsed by eBay.'));
+  el('submit').before(panel);
+  const style=make('style');style.textContent='#unified-market .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#unified-market .actions button{width:100%;min-height:48px;margin:0}#unified-market .market-disclaimer{font-size:12px;line-height:1.5}';document.head.append(style);
+  function refresh(){const valid=amount.value!==''&&amount.validity.valid;const p=cents(amount.value)-cents(el('cost').value)-cents(el('fees').value)-cents(el('shipping').value);profit.textContent=valid?'Potential profit: '+money(p):'Potential profit: —';profit.className=valid?(p>=0?'positive':'negative'):'muted';}
+  let customQuery=false;
+  query.addEventListener('input',()=>{customQuery=true;});
+  el('name').addEventListener('input',()=>{if(!customQuery)query.value=el('name').value;});
+  for(const input of [amount,el('cost'),el('fees'),el('shipping')])input.addEventListener('input',refresh);
+  const oldReset=reset;reset=function(){oldReset();amount.value='';query.value='';customQuery=false;refresh();};
+  const oldEdit=edit;edit=function(i){oldEdit(i);amount.value=i.estimatedValue==null?'':dollars(i.estimatedValue);query.value=i.name;customQuery=false;refresh();};
+  // Save the estimate in the same database write as the card, not a second update.
+  form.onsubmit=async function(e){
+    e.preventDefault();if(!canWrite()||!form.reportValidity())return;
+    const u=uid,g=generation,id=editing;
+    const i={name:el('name').value.trim(),cost:cents(el('cost').value),sale:cents(el('sale').value),fees:cents(el('fees').value),shipping:cents(el('shipping').value),sold:el('sale').value!=='',frontPhoto:photos.front,backPhoto:photos.back,estimatedValue:amount.value.trim()===''?null:cents(amount.value)};
+    if(!i.name)return;
+    const row={user_id:u,card_name:i.name,purchase_price:i.cost/100,selling_price:i.sold?i.sale/100:null,status:i.sold?'sold':'in_stock',fees:i.fees/100,shipping:i.shipping/100,estimated_value:i.estimatedValue==null?null:i.estimatedValue/100};
+    const previous=items.find(x=>String(x.cloudId)===String(id));
+    if(id==null||i.frontPhoto!==previous?.frontPhoto||i.frontPhoto)row.front_photo=i.frontPhoto||'';
+    if(id==null||i.backPhoto!==previous?.backPhoto||i.backPhoto)row.back_photo=i.backPhoto||'';
+    busy=true;el('submit').disabled=true;
+    try{const q=id==null?db.from('inventory').insert(row):db.from('inventory').update(row).eq('id',id).eq('user_id',u);const {data,error}=await q.select('id').single();if(error)throw error;const saved={...i,cloudId:data.id,id:'cloud-'+data.id};persist(u,[saved,...read(u).filter(x=>String(x.cloudId)!==String(data.id))]);if(g===generation&&uid===u){items=[saved,...items.filter(x=>String(x.cloudId)!==String(data.id))];reset();show('inventory');}}
+    catch(err){alert('Cloud save failed: '+err.message);}
+    finally{busy=false;el('submit').disabled=false;if(g!==generation&&uid)load();}
+  };
+  // Carry a reviewed scan estimate into the form when the scan is applied.
+  const dialog=el('scan-market-tools')?.closest('dialog');
+  if(dialog){const apply=[...dialog.querySelectorAll('button')].find(b=>b.textContent==='Use reviewed name');const scanAmount=el('scan-market-tools').querySelector('input');if(apply&&scanAmount){apply.addEventListener('click',()=>{const value=scanAmount.value;const g=generation;const u=uid;if(!value||!scanAmount.validity.valid)return;const transfer=()=>{if(g===generation&&u===uid&&page==='add'){amount.value=value;query.value=el('name').value;customQuery=false;refresh();}};dialog.addEventListener('close',transfer,{once:true});},{capture:true});}}
+  refresh();
+})();
 
 </script></body></html>
 
