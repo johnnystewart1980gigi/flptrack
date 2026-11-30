@@ -684,6 +684,90 @@ render();
   };
 })();
 
+/* RipReign Camera Smart Scan Upgrade */
+(() => {
+  const camera = el('scan-file');
+  const scan = el('scan');
+
+  camera.setAttribute('capture', 'environment');
+  scan.textContent = 'Smart Scan — Take Photo';
+  scan.type = 'button';
+
+  const gallery = make('input');
+  gallery.type = 'file';
+  gallery.accept = 'image/*';
+  gallery.hidden = true;
+
+  const upload = make('button', 'secondary',
+    'Upload & Scan');
+  upload.type = 'button';
+
+  scan.after(upload, gallery);
+
+  upload.onclick = () => gallery.click();
+
+  gallery.onchange = () => {
+    if (!gallery.files.length || scan.disabled) return;
+
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(gallery.files[0]);
+      camera.files = transfer.files;
+      camera.dispatchEvent(
+        new Event('change', { bubbles: true })
+      );
+    } catch (error) {
+      el('scan-status').textContent =
+        'Upload failed: ' + error.message;
+    } finally {
+      gallery.value = '';
+    }
+  };
+
+  new MutationObserver(() => {
+    upload.disabled = scan.disabled;
+  }).observe(scan, {
+    attributes: true,
+    attributeFilter: ['disabled']
+  });
+
+  const freePanel = [...el('add')
+    .querySelectorAll('.performance')]
+    .find(p => p.querySelector('h3')
+      ?.textContent === 'Free Smart Scan');
+
+  if (freePanel) {
+    const picker = freePanel
+      .querySelector('input[type="file"]');
+
+    const original = [...freePanel
+      .querySelectorAll('button')]
+      .find(b => b.textContent ===
+        'Take or Upload Photo');
+
+    if (picker && original) {
+      original.textContent = 'Free Scan — Take Photo';
+
+      original.onclick = () => {
+        picker.setAttribute('capture', 'environment');
+        picker.click();
+      };
+
+      const freeUpload = make(
+        'button', 'secondary', 'Free Upload & Scan'
+      );
+
+      freeUpload.type = 'button';
+      freeUpload.onclick = () => {
+        picker.removeAttribute('capture');
+        picker.click();
+      };
+
+      original.after(freeUpload);
+    }
+  }
+})();
+
 </script></body></html>
 
 
