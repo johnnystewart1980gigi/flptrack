@@ -1180,6 +1180,160 @@ render();
 })();
 
 
+/* RipReign Multi-Market Research — link-only upgrade */
+(() => {
+  const providers = [
+    {
+      name: 'eBay Sold',
+      url: q => 'https://www.ebay.com/sch/i.html?_nkw=' +
+        encodeURIComponent(q) + '&LH_Sold=1&LH_Complete=1'
+    },
+    {
+      name: 'eBay Active',
+      url: q => 'https://www.ebay.com/sch/i.html?_nkw=' +
+        encodeURIComponent(q)
+    },
+    {
+      name: '130point',
+      url: () => 'https://130point.com/sales/'
+    },
+    {
+      name: 'TCGplayer',
+      url: () => 'https://www.tcgplayer.com/'
+    },
+    {
+      name: 'PriceCharting',
+      url: q => 'https://www.pricecharting.com/search-products?type=prices&q=' +
+        encodeURIComponent(q)
+    },
+    {
+      name: 'SportsCardsPro',
+      url: () => 'https://www.sportscardspro.com/'
+    },
+    {
+      name: 'PSA',
+      url: () => 'https://www.psacard.com/auctionprices'
+    },
+    {
+      name: 'Card Ladder',
+      url: () => 'https://www.cardladder.com/'
+    },
+    {
+      name: 'Cardmarket',
+      url: () => 'https://www.cardmarket.com/'
+    },
+    {
+      name: 'Fanatics Collect',
+      url: () => 'https://www.fanaticscollect.com/'
+    }
+  ];
+
+  function createResearchPanel(defaultName) {
+    const panel = make('div', 'performance');
+    panel.append(make('h3', '', 'Compare Card Prices'));
+
+    const search = make('input');
+    search.type = 'search';
+    search.value = defaultName || '';
+    search.placeholder = 'Card name, year, set, number, variation';
+
+    const label = make('label', '', 'Research this card');
+    label.append(search);
+    panel.append(label);
+
+    const links = make('div', 'research-links');
+
+    for (const provider of providers) {
+      const button = make('button', 'secondary', provider.name);
+      button.type = 'button';
+
+      button.onclick = () => {
+        const query = search.value.trim();
+
+        if (!query) {
+          alert('Enter the card details first.');
+          return;
+        }
+
+        window.open(
+          provider.url(query),
+          '_blank',
+          'noopener,noreferrer'
+        );
+      };
+
+      links.append(button);
+    }
+
+    panel.append(links);
+    panel.append(make('p', 'muted',
+      'Research links open independent third-party websites. ' +
+      'Some sites require you to search manually. ' +
+      'Prices are not imported or verified. ' +
+      'RipReign is not affiliated with or endorsed by these providers.'
+    ));
+
+    return panel;
+  }
+
+  const style = make('style');
+  style.textContent = `
+    .research-links {
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:8px;
+      margin-top:10px;
+    }
+    .research-links button {
+      width:100%;
+      margin:0;
+      min-height:44px;
+      overflow-wrap:anywhere;
+    }
+    .research-links + p {
+      font-size:12px;
+      line-height:1.5;
+      margin-top:12px;
+    }
+  `;
+  document.head.append(style);
+
+  const previousDraw = draw;
+
+  draw = function(list, arr, actions) {
+    previousDraw(list, arr, actions);
+
+    if (!actions) return;
+
+    const cards = list.querySelectorAll('article.item');
+
+    arr.forEach((item, index) => {
+      if (!cards[index]) return;
+      cards[index].append(
+        createResearchPanel(item.name)
+      );
+    });
+  };
+
+  const addPanel = createResearchPanel('');
+
+  el('unified-market')?.after(addPanel);
+
+  const previousShow = show;
+  show = function(p) {
+    previousShow(p);
+
+    if (p === 'add') {
+      const search = addPanel.querySelector('input');
+      if (search && !search.value.trim()) {
+        search.value = el('name').value.trim();
+      }
+    }
+  };
+
+  render();
+})();
+
 </script></body></html>
 
 
