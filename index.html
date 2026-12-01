@@ -768,6 +768,127 @@ render();
   }
 })();
 
+/* RipReign Master Admin Dashboard */
+(() => {
+  const admin = make('section');
+  admin.id = 'admin';
+  admin.hidden = true;
+
+  admin.append(
+    make('h2', '', 'Master Admin Dashboard'),
+    make('p', 'positive', 'Administrator access verified.')
+  );
+
+  const features = [
+    'Subscription Management',
+    'Customer Management',
+    'Promotions & Discount Codes',
+    'Free Trials',
+    'Complimentary Memberships',
+    'AI Scanner Usage',
+    'Marketplace Management',
+    'Business Analytics'
+  ];
+
+  for (const feature of features) {
+    const panel = make('div', 'performance');
+    panel.append(
+      make('h3', '', feature),
+      make('p', 'muted', 'Coming soon')
+    );
+    admin.append(panel);
+  }
+
+  document.querySelector('main').append(admin);
+
+  const button = make(
+    'button', 'secondary', 'Master Admin'
+  );
+
+  button.hidden = true;
+  el('account').append(button);
+
+  let authorized = false;
+  let verifiedUser = null;
+  let request = 0;
+
+  const previousShow = show;
+
+  show = function(p) {
+    if (p === 'admin' && (
+      !authorized ||
+      !uid ||
+      verifiedUser !== uid ||
+      recovering
+    )) {
+      p = 'account';
+    }
+
+    previousShow(p);
+  };
+
+  button.onclick = () => {
+    if (
+      authorized &&
+      uid === verifiedUser &&
+      !recovering
+    ) show('admin');
+  };
+
+  async function checkAdmin() {
+    const check = ++request;
+    const u = uid;
+
+    authorized = false;
+    verifiedUser = null;
+    button.hidden = true;
+    admin.hidden = true;
+
+    if (page === 'admin') show('account');
+    if (!u || recovering) return;
+
+    try {
+      const { data, error } = await db
+        .from('ripreign_admins')
+        .select('user_id')
+        .eq('user_id', u)
+        .maybeSingle();
+
+      if (
+        check !== request ||
+        uid !== u ||
+        recovering
+      ) return;
+
+      if (error) throw error;
+
+      authorized = data?.user_id === u;
+      verifiedUser = authorized ? u : null;
+      button.hidden = !authorized;
+
+    } catch (error) {
+      console.warn(
+        'Admin verification failed:',
+        error.message
+      );
+    }
+  }
+
+  db.auth.onAuthStateChange(() => {
+    authorized = false;
+    verifiedUser = null;
+    request++;
+    button.hidden = true;
+    admin.hidden = true;
+
+    if (page === 'admin') show('account');
+
+    setTimeout(checkAdmin, 0);
+  });
+
+  setTimeout(checkAdmin, 0);
+})();
+
 </script></body></html>
 
 
