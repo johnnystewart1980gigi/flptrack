@@ -889,6 +889,297 @@ render();
   setTimeout(checkAdmin, 0);
 })();
 
+/* RipReign Membership Management */
+(() => {
+  const admin = el('admin');
+  if (!admin || el('membership-manager')) return;
+
+  const panel = make('div', 'performance');
+  panel.id = 'membership-manager';
+
+  const customer = make('input');
+  customer.placeholder = 'Customer user ID';
+
+  const plan = make('select');
+  for (const p of ['free', 'premium', 'complimentary']) {
+    const o = make('option', '', p);
+    o.value = p;
+    plan.append(o);
+  }
+
+  const duration = make('select');
+
+  for (const [v, label] of [
+    ['7', '7-day free trial'],
+    ['14', '14-day free trial'],
+    ['30', '30-day free trial'],
+    ['60', '2 months'],
+    ['90', '3 months'],
+    ['365', '1 year'],
+    ['lifetime', 'Lifetime access']
+  ]) {
+    const o = make('option', '', label);
+    o.value = v;
+    duration.append(o);
+  }
+
+  const limit = make('input');
+  limit.type = 'number';
+  limit.min = '0';
+  limit.max = '2147483647';
+  limit.step = '1';
+  limit.value = '0';
+
+  const status = make('p', 'muted');
+  status.setAttribute('role', 'status');
+
+  const grant = make('button', '', 'Grant Membership');
+  const extend = make('button', 'secondary', 'Extend Membership');
+  const revoke = make('button', 'delete', 'Revoke Membership');
+  const refresh = make('button', 'secondary', 'Refresh Memberships');
+
+  const list = make('div');
+  let working = false;
+
+  function field(name, input) {
+    const label = make('label', '', name);
+    label.append(input);
+    return label;
+  }
+
+  async function verify() {
+    const u = uid;
+    if (!u || recovering) throw Error('Sign in first.');
+
+    const {data, error} = await db
+      .from('ripreign_admins')
+      .select('user_id')
+      .eq('user_id', u)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data || uid !== u || recovering) {
+      throw Error('Administrator access required.');
+    }
+
+    return u;
+  }
+
+  async function loadMemberships() {
+    const u = await verify();
+    const g = generation;
+
+    const {data, error} = await db
+      .from('ripreign_memberships')
+      .select('*')
+      .order('created_at', {ascending:false})
+      .limit(100);
+
+    if (error) throw error;
+    if (uid !== u || generation !== g || recovering) return;
+
+    list.replaceChildren();
+
+    if (!data.length) {
+      list.append(make('p', 'muted', 'No memberships yet.'));
+    }
+
+    for (const m of data) {
+      const card = make('div', 'stat');
+
+      const expired = !m.lifetime &&
+        m.expires_at &&
+        new Date(m.expires_at) <= new Date();
+
+      card.append(
+        make('strong', '', m.plan),
+        make('p', '', 'Status: ' +
+          (m.status === 'active' && expired
+            ? 'expired' : m.status)),
+        make('p', 'muted', 'User: ' + m.user_id),
+        make('p', '', 'Scanner limit: ' + m.scanner_limit),
+        make('p', '', 'Expires: ' +
+          (m.lifetime ? 'Lifetime' :
+          m.expires_at
+            ? new Date(m.expires_at).toLocaleDateString()
+            : 'Not set'))
+      );
+
+      const select = make('button', 'secondary', 'Manage');
+
+      select.onclick = () => {
+        customer.value = m.user_id;
+        plan.value = m.plan;
+        limit.value = m.scanner_limit;
+        if (m.lifetime) duration.value = 'lifetime';
+        panel.scrollIntoView({behavior:'smooth'});
+      };
+
+      card.append(select);
+      list.append(card);
+    }
+  }
+
+  async function action(mode) {
+    if (working) return;
+
+    const g = generation;
+    const originalUser = uid;
+    working = true;
+
+    for (const b of [grant, extend, revoke, refresh]) {
+      b.disabled = true;
+    }
+
+    try {
+      const u = await verify();
+
+      if (mode === 'refresh') {
+        await loadMemberships();
+        return;
+      }
+
+      const id = customer.value.trim();
+
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+        throw Error('Enter a valid customer user ID.');
+      }
+
+      if (!limit.validity.valid || limit.value === '') {
+        throw Error('Enter a valid scanner limit.');
+      }
+
+      const {data:existing, error:readError} = await db
+        .from('ripreign_memberships')
+        .select('*')
+        .eq('user_id', id)
+        .maybeSingle();
+
+      if (readError) throw readError;
+
+      if (uid !== u || generation !== g || recovering) return;
+
+      let row;
+
+      if (mode === 'revoke') {
+        if (!existing) throw Error('Membership not found.');
+
+        if (!confirm('Revoke this membership?')) return;
+
+        row = {
+          status: 'revoked',
+          lifetime: false,
+          expires_at: new Date().toISOString(),
+          scanner_limit: 0
+        };
+
+      } else {
+        if (mode === 'extend' && !existing) {
+          throw Error('Grant a membership first.');
+        }
+
+        const lifetime = duration.value === 'lifetime' ||
+          (mode === 'extend' && existing?.lifetime);
+
+        let base = Date.now();
+
+        if (mode === 'extend' && existing?.expires_at) {
+          base = Math.max(
+            base,
+            new Date(existing.expires_at).getTime()
+          );
+        }
+
+        row = {
+          user_id: id,
+          plan: plan.value,
+          status: 'active',
+          starts_at: mode === 'extend'
+            ? existing.starts_at || new Date().toISOString()
+            : new Date().toISOString(),
+          expires_at: lifetime ? null :
+            new Date(base +
+              Number(duration.value) * 86400000
+            ).toISOString(),
+          lifetime: Boolean(lifetime),
+          scanner_limit: Number(limit.value)
+        };
+
+        if (!confirm('Save this membership change?')) return;
+      }
+
+      if (uid !== u || generation !== g || recovering) return;
+
+      const query = existing
+        ? db.from('ripreign_memberships')
+            .update(row).eq('user_id', id)
+        : db.from('ripreign_memberships')
+            .insert(row);
+
+      const {error} = await query
+        .select('user_id').single();
+
+      if (error) throw error;
+
+      if (uid === u && generation === g) {
+        status.textContent = 'Membership updated successfully.';
+        status.className = 'positive';
+        await loadMemberships();
+      }
+
+    } catch (error) {
+      if (uid === originalUser && generation === g) {
+        status.textContent = error.message;
+        status.className = 'negative';
+      }
+    } finally {
+      working = false;
+
+      for (const b of [grant, extend, revoke, refresh]) {
+        b.disabled = false;
+      }
+    }
+  }
+
+  grant.onclick = () => action('grant');
+  extend.onclick = () => action('extend');
+  revoke.onclick = () => action('revoke');
+  refresh.onclick = () => action('refresh');
+
+  panel.append(
+    make('h3', '', 'Membership Management'),
+    field('Customer User ID', customer),
+    field('Membership Plan', plan),
+    field('Access Duration', duration),
+    field('AI Scanner Limit', limit),
+    grant, extend, revoke, refresh,
+    status,
+    make('h3', '', 'Existing Memberships'),
+    list
+  );
+
+  admin.children[1].after(panel);
+
+  const previousShow = show;
+
+  show = function(p) {
+    previousShow(p);
+
+    if (page === 'admin' && !admin.hidden) {
+      action('refresh');
+    }
+  };
+
+  db.auth.onAuthStateChange(() => {
+    customer.value = '';
+    limit.value = '0';
+    list.replaceChildren();
+    status.textContent = '';
+  });
+})();
+
+
 </script></body></html>
 
 
